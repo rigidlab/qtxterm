@@ -116,7 +116,7 @@ class TerminalTabWidget(QTabWidget):
             Qt.AlignmentFlag.AlignCenter,
             "No terminals open\n\n"
             "Ctrl+Shift+T for a new terminal, or the + button\n"
-            "File → New Terminal for a specific shell",
+            "File â†’ New Terminal for a specific shell",
         )
 
     def _install_shortcuts(self) -> None:
@@ -252,15 +252,22 @@ class TerminalTabWidget(QTabWidget):
 
     @staticmethod
     def _panes_in(container: QWidget | None) -> list[PaneWidget]:
-        """Every pane inside a tab, whether it is the tab or nested in it.
+        """Every pane inside a tab, in on-screen order.
 
-        findChildren walks the whole subtree, so a tab holding a tree of
-        splits is handled the same as one holding a single pane.
+        Walks the splitter tree rather than using findChildren, which returns
+        creation order: pane numbers would otherwise stop matching
+        left-to-right, top-to-bottom once a pane had been moved.
         """
         if container is None:
             return []
         if isinstance(container, PaneWidget):
             return [container]
+        if isinstance(container, QSplitter):
+            return [
+                pane
+                for i in range(container.count())
+                for pane in TerminalTabWidget._panes_in(container.widget(i))
+            ]
         return container.findChildren(PaneWidget)
 
     def _terminals_in(self, container: QWidget | None) -> list[TerminalWidget]:
@@ -268,19 +275,22 @@ class TerminalTabWidget(QTabWidget):
         return [p for p in self._panes_in(container) if isinstance(p, TerminalWidget)]
 
     def _on_focus_changed(self, _old: QWidget | None, new: QWidget | None) -> None:
-        terminal = self._owning_terminal(new)
-        if terminal is None:
+        # Any pane, not just terminals: clicking into a browser pane has to
+        # make it the active one, or commands would still go to the terminal
+        # you just left.
+        pane = self._owning_pane(new)
+        if pane is None:
             return
         for i in range(self.count()):
-            if terminal in self._terminals_in(self.widget(i)):
-                self._focused_panes[self.widget(i)] = terminal
+            if pane in self._panes_in(self.widget(i)):
+                self._focused_panes[self.widget(i)] = pane
                 self._refresh_pane_indicators()
                 return
 
     @staticmethod
-    def _owning_terminal(widget: QWidget | None) -> TerminalWidget | None:
+    def _owning_pane(widget: QWidget | None) -> PaneWidget | None:
         while widget is not None:
-            if isinstance(widget, TerminalWidget):
+            if isinstance(widget, PaneWidget):
                 return widget
             widget = widget.parentWidget()
         return None

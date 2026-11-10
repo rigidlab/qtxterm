@@ -1486,3 +1486,15 @@ def test_a_split_off_a_pane_with_no_reported_directory_starts_anywhere(qtbot) ->
     second._pty.start_kwargs.clear()
     second._bridge.ready(80, 24)
     assert second._pty.start_kwargs[0]["cwd"] is None
+
+
+def test_pane_numbers_follow_screen_position_not_creation_order(qtbot) -> None:
+    """findChildren returned a browser built after a terminal *before* it."""
+    tabs = make_tabs(qtbot)
+    terminal = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
+    browser = BrowserWidget(url="about:blank")
+    splitter = QSplitter()
+    splitter.addWidget(terminal)
+    splitter.addWidget(browser)
+
+    assert tabs._panes_in(splitter) == [terminal, browser]
