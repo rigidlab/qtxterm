@@ -362,6 +362,7 @@ def test_pane_submenu_holds_every_pane_action(qtbot, tmp_path: Path):
         "Move Left",
         "Move Right",
         "Move to New Tab",
+        "Rename...",
         "Close",
     ]
 

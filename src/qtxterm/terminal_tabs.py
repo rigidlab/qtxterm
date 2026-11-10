@@ -116,7 +116,7 @@ class TerminalTabWidget(QTabWidget):
             Qt.AlignmentFlag.AlignCenter,
             "No terminals open\n\n"
             "Ctrl+Shift+T for a new terminal, or the + button\n"
-            "File â†’ New Terminal for a specific shell",
+            "File → New Terminal for a specific shell",
         )
 
     def _install_shortcuts(self) -> None:
@@ -300,6 +300,8 @@ class TerminalTabWidget(QTabWidget):
         for i in range(self.count()):
             for pane in self._panes_in(self.widget(i)):
                 pane.apply_appearance(appearance)
+        # The name strip may have moved edge.
+        self._refresh_pane_indicators()
         # A new image needs its slices recomputed; a new theme needs the veil
         # repainted over them.
         self._schedule_background_refresh()
@@ -534,6 +536,8 @@ class TerminalTabWidget(QTabWidget):
         parent.insertWidget(parent.indexOf(pane) + (1 if forward else -1), pane)
         pane.show()
         parent.setSizes(sizes)
+        # Numbers follow position, so a swap renumbers both panes.
+        self._refresh_pane_indicators()
         return True
 
     def move_active_pane_to_new_tab(self) -> TerminalWidget | None:
@@ -629,11 +633,19 @@ class TerminalTabWidget(QTabWidget):
         already outlines it; with several, every pane needs a boundary and
         "which one will this command go to?" needs an answer.
         """
+        appearance = (
+            self._appearance_store.current if self._appearance_store else Appearance()
+        )
         for i in range(self.count()):
             panes = self._panes_in(self.widget(i))
             active = self._focused_panes.get(self.widget(i))
-            for pane in panes:
-                pane.set_pane_state(len(panes) > 1, pane is active)
+            for number, pane in enumerate(panes, start=1):
+                pane.set_pane_state(
+                    len(panes) > 1,
+                    pane is active,
+                    number,
+                    appearance,
+                )
 
     def preferred_shell(self) -> str | list[str] | None:
         """The configured default shell, or None to let the OS decide."""

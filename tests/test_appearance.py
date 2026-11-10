@@ -143,3 +143,47 @@ def test_the_default_background_strength_keeps_text_readable() -> None:
     from qtxterm.appearance import DEFAULT_BACKGROUND_OPACITY
 
     assert 0 < DEFAULT_BACKGROUND_OPACITY <= 50
+
+
+def test_pane_label_position_round_trips_and_defaults_to_bottom(
+    tmp_path: Path,
+) -> None:
+    from qtxterm.appearance import PANE_LABEL_BOTTOM, PANE_LABEL_TOP
+
+    store = AppearanceStore(make_settings(tmp_path))
+    assert store.current.pane_label_position == PANE_LABEL_BOTTOM
+
+    store.save(replace(store.current, pane_label_position=PANE_LABEL_TOP))
+
+    reloaded = AppearanceStore(make_settings(tmp_path))
+    assert reloaded.current.pane_label_position == PANE_LABEL_TOP
+
+
+def test_an_unknown_pane_label_position_falls_back(tmp_path: Path) -> None:
+    """The ini is hand-editable; a typo should not stop the app starting."""
+    from qtxterm.appearance import DEFAULT_PANE_LABEL_POSITION
+
+    settings = make_settings(tmp_path)
+    settings.setValue("appearance/paneLabelPosition", "sideways")
+
+    assert (
+        AppearanceStore(settings).current.pane_label_position
+        == DEFAULT_PANE_LABEL_POSITION
+    )
+
+
+def test_pane_label_prefix_round_trips_and_falls_back(tmp_path: Path) -> None:
+    from qtxterm.appearance import PANE_PREFIX_LETTERS, PANE_PREFIX_NUMBERS
+
+    store = AppearanceStore(make_settings(tmp_path))
+    assert store.current.pane_label_prefix == PANE_PREFIX_LETTERS
+
+    store.save(replace(store.current, pane_label_prefix=PANE_PREFIX_NUMBERS))
+    assert (
+        AppearanceStore(make_settings(tmp_path)).current.pane_label_prefix
+        == PANE_PREFIX_NUMBERS
+    )
+
+    settings = make_settings(tmp_path)
+    settings.setValue("appearance/paneLabelPrefix", "roman")
+    assert AppearanceStore(settings).current.pane_label_prefix == PANE_PREFIX_LETTERS

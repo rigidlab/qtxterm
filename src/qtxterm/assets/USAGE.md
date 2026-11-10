@@ -25,6 +25,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Move the keyboard between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` |
 | Move a pane | Right-click → **Pane → Move Left/Right** (or Up/Down) |
 | Pull a pane into its own tab | Right-click → **Pane → Move to New Tab** |
+| Name a pane | Double-click its name, or right-click → **Pane → Rename...** |
 
 Only shells actually installed on your machine appear under **New Terminal**,
 and every installed WSL distro gets its own entry (`WSL: Ubuntu-22.04`).
@@ -91,6 +92,18 @@ The pane you last clicked or typed in is the **active** one, outlined in the
 highlight colour whenever a tab has more than one. That outline matters:
 sidebar buttons, the Command menu and Selection Actions all go to the active
 pane, so it answers "where will this land?".
+
+In a split, every pane shows a name along its bottom edge: a letter,
+counted left to right and top to bottom, then its shell (`a:pwsh`,
+`b:bash`). The active pane's name is bold and in the highlight colour.
+Double-click a name, or use **Pane → Rename...**, to call a pane something
+more useful, like `b:server`. Leave the name blank to go back to the shell
+name. A pane keeps its name when you move it, even into a new tab, while its
+letter always follows where it sits now. A pane alone in a tab shows no
+name, since the tab already says what it is. To put the names along the top
+instead, change **Pane names** in Preferences; to number panes from 0 like
+the tabs (`0:pwsh`, `1:bash`) rather than lettering them, change **Pane
+prefix**.
 
 **Pane → Move Left/Right** (labelled Up/Down in a stacked split) swaps the
 active pane with its neighbour. **Move to New Tab** pulls it out into a tab

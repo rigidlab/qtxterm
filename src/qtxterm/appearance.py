@@ -12,6 +12,8 @@ _FONT_SIZE_KEY = "appearance/fontSize"
 _SCROLLBACK_KEY = "appearance/scrollback"
 _BACKGROUND_IMAGE_KEY = "appearance/backgroundImage"
 _BACKGROUND_OPACITY_KEY = "appearance/backgroundOpacity"
+_PANE_LABEL_POSITION_KEY = "appearance/paneLabelPosition"
+_PANE_LABEL_PREFIX_KEY = "appearance/paneLabelPrefix"
 
 DEFAULT_FONT_FAMILY = "Consolas"
 DEFAULT_FONT_SIZE = 14
@@ -40,6 +42,29 @@ MIN_BACKGROUND_OPACITY = 0
 MAX_BACKGROUND_OPACITY = 100
 DEFAULT_BACKGROUND_OPACITY = 30
 
+# Where a split pane shows its name. Bottom by default, so the first line
+# of every pane sits level with its neighbours' and the name reads like a
+# status line rather than a window title.
+PANE_LABEL_TOP = "top"
+PANE_LABEL_BOTTOM = "bottom"
+PANE_LABEL_POSITIONS = (PANE_LABEL_BOTTOM, PANE_LABEL_TOP)
+PANE_LABEL_POSITION_LABELS = {
+    PANE_LABEL_BOTTOM: "Bottom of the pane",
+    PANE_LABEL_TOP: "Top of the pane",
+}
+DEFAULT_PANE_LABEL_POSITION = PANE_LABEL_BOTTOM
+
+# What goes before a pane's name. Letters by default, so "a:pwsh" can't be
+# mistaken for the tab's "0:pwsh"; numbers count from 0 like the tabs do.
+PANE_PREFIX_LETTERS = "letters"
+PANE_PREFIX_NUMBERS = "numbers"
+PANE_PREFIXES = (PANE_PREFIX_LETTERS, PANE_PREFIX_NUMBERS)
+PANE_PREFIX_LABELS = {
+    PANE_PREFIX_LETTERS: "Letters (a:, b:, c:)",
+    PANE_PREFIX_NUMBERS: "Numbers (0:, 1:, 2:)",
+}
+DEFAULT_PANE_PREFIX = PANE_PREFIX_LETTERS
+
 
 @dataclasses.dataclass
 class Appearance:
@@ -52,6 +77,8 @@ class Appearance:
     # changes the background without touching the setting.
     background_image: str = ""
     background_opacity: int = DEFAULT_BACKGROUND_OPACITY
+    pane_label_position: str = DEFAULT_PANE_LABEL_POSITION
+    pane_label_prefix: str = DEFAULT_PANE_PREFIX
 
     @property
     def theme(self) -> Theme:
@@ -84,8 +111,21 @@ class AppearanceStore(QObject):
         background_opacity = int(
             self._settings.value(_BACKGROUND_OPACITY_KEY, DEFAULT_BACKGROUND_OPACITY)
         )
+        pane_label_position = self._settings.value(
+            _PANE_LABEL_POSITION_KEY, DEFAULT_PANE_LABEL_POSITION
+        )
+        # Falls back rather than raising: the ini is hand-editable.
+        if pane_label_position not in PANE_LABEL_POSITIONS:
+            pane_label_position = DEFAULT_PANE_LABEL_POSITION
+        pane_label_prefix = self._settings.value(
+            _PANE_LABEL_PREFIX_KEY, DEFAULT_PANE_PREFIX
+        )
+        if pane_label_prefix not in PANE_PREFIXES:
+            pane_label_prefix = DEFAULT_PANE_PREFIX
         return Appearance(
             theme_name=theme_name,
+            pane_label_position=pane_label_position,
+            pane_label_prefix=pane_label_prefix,
             font_family=font_family,
             font_size=font_size,
             background_image=background_image,
@@ -106,4 +146,8 @@ class AppearanceStore(QObject):
         self._settings.setValue(_SCROLLBACK_KEY, appearance.scrollback)
         self._settings.setValue(_BACKGROUND_IMAGE_KEY, appearance.background_image)
         self._settings.setValue(_BACKGROUND_OPACITY_KEY, appearance.background_opacity)
+        self._settings.setValue(
+            _PANE_LABEL_POSITION_KEY, appearance.pane_label_position
+        )
+        self._settings.setValue(_PANE_LABEL_PREFIX_KEY, appearance.pane_label_prefix)
         self.changed.emit()

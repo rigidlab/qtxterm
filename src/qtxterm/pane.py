@@ -2,35 +2,78 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF
-from PySide6.QtGui import QPainter, QPalette, QPen
-from PySide6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QFont, QFontMetrics, QPainter, QPalette, QPen
+from PySide6.QtWidgets import QInputDialog, QWidget
 
+from qtxterm.appearance import (
+    DEFAULT_PANE_LABEL_POSITION,
+    DEFAULT_PANE_PREFIX,
+    PANE_LABEL_BOTTOM,
+    PANE_PREFIX_NUMBERS,
+    Appearance,
+)
 from qtxterm.qt_theme import ACTIVE_PANE_CONTRAST, ensure_contrast, frame_color
 
 # Thin enough to read as an outline rather than a frame.
 PANE_BORDER_WIDTH = 2
+
+# How far the name sits in from the pane's left edge.
+PANE_LABEL_INDENT = 6
+
+
+def pane_letter(number: int) -> str:
+    """1 -> "a", 26 -> "z", 27 -> "aa": spreadsheet-column style.
+
+    Letters rather than digits so a pane's name can't be mistaken for the
+    tab's "{index}:" prefix, which is a number.
+    """
+    if number < 1:
+        raise ValueError(f"pane numbers start at 1, got {number}")
+    letters = ""
+    while number:
+        number, remainder = divmod(number - 1, 26)
+        letters = chr(ord("a") + remainder) + letters
+    return letters
+
+
+def pane_prefix(number: int, style: str) -> str:
+    """The prefix for the `number`th pane (1-based): "a" or "0".
+
+    Numbers count from 0 to match the tabs' "0:pwsh", so pane 0 and tab 0
+    mean the same kind of "first".
+    """
+    if style == PANE_PREFIX_NUMBERS:
+        return str(number - 1)
+    return pane_letter(number)
 
 
 class PaneWidget(QWidget):
     """Base for anything that can be a pane: TerminalWidget, BrowserWidget.
 
     A common type rather than duck typing, because the tab widget finds
-    panes with `findChildren(PaneWidget)`. Matching on TerminalWidget alone
+    panes by type (`_panes_in`). Matching on TerminalWidget alone
     used to make `_panes_in()` fall back to the tab's root widget, which for
     a split tab is a QSplitter - and calling shutdown() on that raised,
     leaving a tab open with its shells running. With one base type that
     whole class of bug can't recur.
 
     Subclasses must provide `default_title`, `shutdown()` and
-    `apply_appearance()`; the active-pane outline is shared here since it
-    looks the same whatever the pane contains.
+    `apply_appearance()`, and lay out their content in `self.layout()`; the
+    active-pane outline and its name label are shared here since they look
+    the same whatever the pane contains.
     """
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._is_active_pane = False
         self._in_split = False
+        self._number = 0
+        self._label_position = DEFAULT_PANE_LABEL_POSITION
+        self._label_prefix = DEFAULT_PANE_PREFIX
+        # Lives on the pane, not in a map keyed by tab, so a name follows the
+        # pane through moves and "Move to New Tab".
+        self.custom_name: str | None = None
 
     @property
     def default_title(self) -> str:
@@ -52,24 +95,128 @@ class PaneWidget(QWidget):
         """
         self.setFocus()
 
-    def set_pane_state(self, in_split: bool, active: bool) -> None:
-        """Tell the pane whether it shares its tab, and whether it is focused.
+    @property
+    def pane_name(self) -> str:
+        """What the label calls this pane: a rename, else the default."""
+        return self.custom_name or self.default_title
 
-        Both matter to painting: a pane alone in its tab draws no frame at
-        all - the tab already outlines it, and a second box inside the first
-        is just noise - while panes in a split each get one, with the focused
-        one picked out in the accent colour.
-        """
-        if (in_split, active) == (self._in_split, self._is_active_pane):
-            return
-        self._in_split, self._is_active_pane = in_split, active
+    @property
+    def pane_label(self) -> str:
+        """The label in the name strip, empty when not in a split."""
+        if not self._in_split:
+            return ""
+        return f"{pane_prefix(self._number, self._label_prefix)}:{self.pane_name}"
+
+    def rename(self, name: str) -> None:
+        """Give the pane a name; blank restores the default."""
+        self.custom_name = name.strip() or None
         self.update()
 
+    def prompt_rename(self) -> None:
+        name, accepted = QInputDialog.getText(
+            self,
+            "Rename Pane",
+            "Pane name (leave blank to restore the default):",
+            text=self.pane_name,
+        )
+        if accepted:
+            self.rename(name)
+
+    def set_pane_state(
+        self,
+        in_split: bool,
+        active: bool,
+        number: int = 1,
+        appearance: Appearance | None = None,
+    ) -> None:
+        """Tell the pane whether it shares its tab, whether it is focused, its
+        1-based position in the tab, and how its name is shown (`appearance`:
+        which edge, and letter or number prefix).
+
+        All of it matters to painting: a pane alone in its tab draws no frame
+        - the tab already outlines it, and a second box inside the first is
+        just noise - while panes in a split each get one, with a name strip,
+        and the focused one picked out in the accent colour.
+        """
+        appearance = appearance or Appearance()
+        label_position = appearance.pane_label_position
+        state = (in_split, active, number, label_position, appearance.pane_label_prefix)
+        current = (
+            self._in_split,
+            self._is_active_pane,
+            self._number,
+            self._label_position,
+            self._label_prefix,
+        )
+        if state == current:
+            return
+        resized = (in_split, label_position) != (self._in_split, self._label_position)
+        (
+            self._in_split,
+            self._is_active_pane,
+            self._number,
+            self._label_position,
+            self._label_prefix,
+        ) = state
+        if resized:
+            self._apply_margins()
+        self.update()
+
+    def _label_font(self) -> QFont:
+        font = QFont(self.font())
+        font.setBold(self._is_active_pane)
+        return font
+
+    def _strip_height(self) -> int:
+        """Height of the name strip (frame edge, text, rule); 0 outside a split.
+
+        Measured with the bold font so focusing a pane never changes its
+        height - that would resize the terminal grid and reflow the shell.
+        """
+        if not self._in_split:
+            return 0
+        bold = QFont(self.font())
+        bold.setBold(True)
+        return QFontMetrics(bold).height() + 2 * PANE_BORDER_WIDTH
+
+    def _strip_rect(self) -> QRectF:
+        height = self._strip_height()
+        top = self.height() - height if self._label_at_bottom() else 0
+        return QRectF(0, top, self.width(), height)
+
+    def _label_at_bottom(self) -> bool:
+        return self._label_position == PANE_LABEL_BOTTOM
+
+    def _apply_margins(self) -> None:
+        layout = self.layout()
+        if layout is None:
+            return
+        border = PANE_BORDER_WIDTH
+        strip = self._strip_height() or border
+        if self._label_at_bottom():
+            layout.setContentsMargins(border, border, border, strip)
+        else:
+            layout.setContentsMargins(border, strip, border, border)
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        """Double-clicking the name renames the pane, like a tab."""
+        if self._in_split and self._strip_rect().contains(event.position()):
+            self.prompt_rename()
+            return
+        super().mouseDoubleClickEvent(event)
+
     def paintEvent(self, event) -> None:
-        """Outline every pane in a split, the focused one in the accent colour.
+        """Outline every pane in a split and name it in a strip at the top or
+        bottom, the focused one in the accent colour.
 
         Painted rather than styled: these panes host a QWebEngineView, whose
-        native surface ignores a stylesheet border on its parent.
+        native surface ignores a stylesheet border on its parent. The name
+        sits in the pane's own margin for the same reason - anything laid
+        over the web view is unreliable.
+
+        The name is a strip inside the frame, ruled off from the content,
+        rather than set into the top line group-box style: that left a dead
+        band between the line and the terminal half the strip tall.
         """
         super().paintEvent(event)
         if not self._in_split:
@@ -96,4 +243,30 @@ class PaneWidget(QWidget):
         pen.setWidth(PANE_BORDER_WIDTH)
         painter.setPen(pen)
         inset = PANE_BORDER_WIDTH / 2
-        painter.drawRect(QRectF(self.rect()).adjusted(inset, inset, -inset, -inset))
+        frame = QRectF(self.rect()).adjusted(inset, inset, -inset, -inset)
+        painter.drawRect(frame)
+        strip = self._strip_rect()
+        # The rule sits on whichever side of the strip faces the content.
+        rule_y = (
+            strip.top() + inset if self._label_at_bottom() else strip.bottom() - inset
+        )
+        painter.drawLine(QPointF(frame.left(), rule_y), QPointF(frame.right(), rule_y))
+
+        font = self._label_font()
+        metrics = QFontMetrics(font)
+        room = self.width() - 2 * PANE_LABEL_INDENT
+        if room <= 0:
+            return
+        text = metrics.elidedText(self.pane_label, Qt.TextElideMode.ElideRight, room)
+        if not self._is_active_pane:
+            colour = palette.color(QPalette.ColorRole.PlaceholderText)
+        painter.setPen(colour)
+        painter.setFont(font)
+        # Centred in the strip, between the frame's edge and the rule.
+        baseline = (
+            strip.top()
+            + PANE_BORDER_WIDTH
+            + (strip.height() - 2 * PANE_BORDER_WIDTH - metrics.height()) / 2
+            + metrics.ascent()
+        )
+        painter.drawText(QPointF(PANE_LABEL_INDENT, baseline), text)

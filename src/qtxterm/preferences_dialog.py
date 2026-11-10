@@ -30,6 +30,10 @@ from qtxterm.appearance import (
     MIN_BACKGROUND_OPACITY,
     MIN_FONT_SIZE,
     MIN_SCROLLBACK,
+    PANE_LABEL_POSITION_LABELS,
+    PANE_LABEL_POSITIONS,
+    PANE_PREFIX_LABELS,
+    PANE_PREFIXES,
     Appearance,
     AppearanceStore,
 )
@@ -151,6 +155,27 @@ class PreferencesDialog(QDialog):
         opacity_row.addWidget(self._background_opacity_label)
         form.addRow("Image strength", opacity_row)
 
+        self._pane_label_combo = QComboBox()
+        for position in PANE_LABEL_POSITIONS:
+            self._pane_label_combo.addItem(
+                PANE_LABEL_POSITION_LABELS[position], position
+            )
+        self._pane_label_combo.setCurrentIndex(
+            max(self._pane_label_combo.findData(store.current.pane_label_position), 0)
+        )
+        self._pane_label_combo.setToolTip(
+            "Where each pane of a split tab shows its name."
+        )
+        form.addRow("Pane names", self._pane_label_combo)
+
+        self._pane_prefix_combo = QComboBox()
+        for prefix in PANE_PREFIXES:
+            self._pane_prefix_combo.addItem(PANE_PREFIX_LABELS[prefix], prefix)
+        self._pane_prefix_combo.setCurrentIndex(
+            max(self._pane_prefix_combo.findData(store.current.pane_label_prefix), 0)
+        )
+        form.addRow("Pane prefix", self._pane_prefix_combo)
+
         self._scrollback_spin = QSpinBox()
         self._scrollback_spin.setRange(MIN_SCROLLBACK, MAX_SCROLLBACK)
         self._scrollback_spin.setSingleStep(500)
@@ -257,6 +282,8 @@ class PreferencesDialog(QDialog):
                 scrollback=self._scrollback_spin.value(),
                 background_image=self._background_edit.text().strip(),
                 background_opacity=self._background_opacity_slider.value(),
+                pane_label_position=self._pane_label_combo.currentData(),
+                pane_label_prefix=self._pane_prefix_combo.currentData(),
             )
         )
         self.accept()

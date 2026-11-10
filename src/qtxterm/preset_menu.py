@@ -297,6 +297,8 @@ class TerminalContextMenu(QMenu):
         self._pane_to_tab_action.triggered.connect(
             self._tabs.move_active_pane_to_new_tab
         )
+        self._rename_pane_action = menu.addAction("Rename...")
+        self._rename_pane_action.triggered.connect(self._rename_pane)
         menu.addSeparator()
 
         self._close_pane_action = menu.addAction("Close")
@@ -345,6 +347,14 @@ class TerminalContextMenu(QMenu):
         self._move_pane_back_action.setEnabled(self._tabs.can_move_active_pane(False))
         self._move_pane_forward_action.setEnabled(self._tabs.can_move_active_pane(True))
         self._pane_to_tab_action.setEnabled(orientation is not None)
+        # The name is only shown in a split, so renaming a lone pane would
+        # look like it did nothing.
+        self._rename_pane_action.setEnabled(orientation is not None)
+
+    def _rename_pane(self) -> None:
+        pane = self._tabs.active_pane()
+        if pane is not None:
+            pane.prompt_rename()
 
     def _run_on_selection(self, preset: Preset) -> None:
         terminal = self._tabs.active_terminal()

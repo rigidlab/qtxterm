@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QSettings, Qt
@@ -1488,6 +1489,39 @@ def test_a_split_off_a_pane_with_no_reported_directory_starts_anywhere(qtbot) ->
     assert second._pty.start_kwargs[0]["cwd"] is None
 
 
+def split_pair(qtbot) -> tuple[TerminalTabWidget, TerminalWidget, TerminalWidget]:
+    tabs = make_tabs(qtbot)
+    first = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
+    second = tabs.split_active(
+        Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
+    )
+    return tabs, first, second
+
+
+def test_split_panes_are_named_by_position_and_shell(qtbot) -> None:
+    _tabs, first, second = split_pair(qtbot)
+
+    assert first.pane_label == "a:bash"
+    assert second.pane_label == "b:bash"
+
+
+def test_a_lone_pane_has_no_label(qtbot) -> None:
+    """The tab already names it, so a label would just repeat the tab."""
+    tabs = make_tabs(qtbot)
+    only = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
+
+    assert only.pane_label == ""
+
+
+def test_pane_numbers_follow_screen_position_after_a_move(qtbot) -> None:
+    tabs, first, second = split_pair(qtbot)
+
+    assert tabs.move_active_pane(forward=False) is True
+
+    assert second.pane_label == "a:bash"
+    assert first.pane_label == "b:bash"
+
+
 def test_pane_numbers_follow_screen_position_not_creation_order(qtbot) -> None:
     """findChildren returned a browser built after a terminal *before* it."""
     tabs = make_tabs(qtbot)
@@ -1498,3 +1532,122 @@ def test_pane_numbers_follow_screen_position_not_creation_order(qtbot) -> None:
     splitter.addWidget(browser)
 
     assert tabs._panes_in(splitter) == [terminal, browser]
+
+
+def test_renaming_a_pane_replaces_the_shell_name(qtbot) -> None:
+    _tabs, _first, second = split_pair(qtbot)
+
+    second.rename("  build  ")
+    assert second.pane_label == "b:build"
+
+    second.rename("")
+    assert second.pane_label == "b:bash"
+
+
+def test_a_pane_keeps_its_name_when_moved_to_a_new_tab(qtbot) -> None:
+    tabs, first, _second = split_pair(qtbot)
+    first.rename("server")
+    tabs.split_active(
+        Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
+    )
+    first.focus_pane()
+    tabs._on_focus_changed(None, first)
+
+    moved = tabs.move_active_pane_to_new_tab()
+
+    assert moved is first
+    assert first.custom_name == "server"
+
+
+def test_focusing_a_pane_does_not_resize_its_terminal(qtbot) -> None:
+    """The active label is bold; sizing the strip for bold either way keeps
+    a focus change from reflowing the shell."""
+    tabs, first, _second = split_pair(qtbot)
+    margins_while_inactive = first.layout().contentsMargins()
+
+    tabs._on_focus_changed(None, first)
+
+    assert first._is_active_pane is True
+    assert first.layout().contentsMargins() == margins_while_inactive
+
+
+def test_pane_letters_run_past_z_like_spreadsheet_columns() -> None:
+    from qtxterm.pane import pane_letter
+
+    assert [pane_letter(n) for n in (1, 2, 26, 27, 28, 52, 53)] == [
+        "a",
+        "b",
+        "z",
+        "aa",
+        "ab",
+        "az",
+        "ba",
+    ]
+
+
+def test_panes_can_be_numbered_from_zero_like_tabs(qtbot, tmp_path: Path) -> None:
+    from qtxterm.appearance import PANE_PREFIX_NUMBERS
+
+    store = make_appearance_store(tmp_path)
+    tabs = TerminalTabWidget(appearance_store=store)
+    qtbot.addWidget(tabs)
+    first = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
+    second = tabs.split_active(
+        Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
+    )
+    assert (first.pane_label, second.pane_label) == ("a:bash", "b:bash")
+
+    # Applies to panes already open, the moment preferences are saved.
+    store.save(replace(store.current, pane_label_prefix=PANE_PREFIX_NUMBERS))
+
+    assert (first.pane_label, second.pane_label) == ("0:bash", "1:bash")
+
+
+def test_the_name_strip_is_at_the_bottom_by_default(qtbot) -> None:
+    tabs = make_tabs(qtbot)
+    first = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
+    alone = first.layout().contentsMargins()
+
+    tabs.split_active(
+        Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
+    )
+
+    split = first.layout().contentsMargins()
+    assert split.bottom() > alone.bottom()
+    assert split.top() == alone.top()
+
+
+def test_the_name_strip_moves_to_the_top_when_preferred(qtbot, tmp_path: Path) -> None:
+    from qtxterm.appearance import PANE_LABEL_TOP
+
+    store = make_appearance_store(tmp_path)
+    tabs = TerminalTabWidget(appearance_store=store)
+    qtbot.addWidget(tabs)
+    first = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
+    tabs.split_active(
+        Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
+    )
+    at_bottom = first.layout().contentsMargins()
+
+    # Saving preferences applies to panes already open, not just new ones.
+    store.save(replace(store.current, pane_label_position=PANE_LABEL_TOP))
+
+    at_top = first.layout().contentsMargins()
+    assert at_top.top() == at_bottom.bottom()
+    assert at_top.bottom() == at_bottom.top()
+
+
+def test_double_clicking_the_label_prompts_for_a_name(qtbot, monkeypatch) -> None:
+    from qtxterm import pane as pane_module
+
+    _tabs, first, _second = split_pair(qtbot)
+    first.resize(300, 200)
+    monkeypatch.setattr(
+        pane_module.QInputDialog, "getText", lambda *_a, **_k: ("logs", True)
+    )
+
+    # Clicking the content doesn't rename; clicking the strip at the bottom does.
+    qtbot.mouseDClick(first, Qt.MouseButton.LeftButton, pos=QPoint(20, 2))
+    assert first.pane_label == "a:bash"
+    qtbot.mouseDClick(first, Qt.MouseButton.LeftButton, pos=QPoint(20, 197))
+    assert first.pane_label == "a:logs"
