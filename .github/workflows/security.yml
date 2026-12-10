@@ -1,0 +1,60 @@
+name: Security
+
+# New advisories land against code that has not changed, so a schedule is the
+# point of this workflow - push/PR triggers only catch what we introduce.
+on:
+  schedule:
+    # Mondays 06:00 UTC
+    - cron: "0 6 * * 1"
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Known CVEs in the locked dependency set (PyPI / OSV advisories).
+  pip-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+
+      # Audits exactly what uv.lock pins, hashes included, without resolving
+      # or installing anything. Every group, so dev tools count too.
+      - name: Export the locked requirements
+        run: uv export --frozen --all-groups --no-emit-project -o requirements.txt
+
+      - name: Audit
+        run: uvx pip-audit -r requirements.txt --require-hashes --disable-pip
+
+  # Static analysis of our own code: Python, plus the workflows themselves
+  # (injection via untrusted PR input, over-broad tokens).
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, actions]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          # The vendored xterm.js bundle is minified third-party code - its
+          # findings would be noise we cannot act on here.
+          config: |
+            paths-ignore:
+              - src/qtxterm/assets/xterm
+      - uses: github/codeql-action/analyze@v3
+        with:
+          category: /language:${{ matrix.language }}

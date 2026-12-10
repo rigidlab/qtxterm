@@ -1,0 +1,19 @@
+version: 2
+updates:
+  # Opens PRs for outdated / vulnerable packages in uv.lock.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      python:
+        patterns: ["*"]
+
+  # Keeps the pinned actions (checkout, setup-uv, codeql...) current.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
