@@ -24,7 +24,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # PySide6 wheels ship Qt itself, but not the system libraries Qt links
       # against. A desktop Ubuntu has these; a CI runner does not.
@@ -39,7 +39,7 @@ jobs:
             libdrm2 libgbm1 libpango-1.0-0 libcairo2 libatk1.0-0 \
             libatk-bridge2.0-0 libatspi2.0-0 libxcb-cursor0
 
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
 
@@ -68,8 +68,8 @@ jobs:
     name: build wheel
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - name: Build
@@ -97,7 +97,7 @@ jobs:
               sys.exit(f"{wheel} is missing {missing}; found {licences}")
           print(f"{wheel} ships {len(licences)} licence files")
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wheel
           path: dist/*.whl
