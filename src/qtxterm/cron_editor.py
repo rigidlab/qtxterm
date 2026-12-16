@@ -195,7 +195,7 @@ class CronEditorDialog(QDialog):
             return
         # Local wall-clock on purpose: "0 9 * * *" means nine in the morning
         # where you are, which is what every crontab has always meant.
-        upcoming = expression.next_run(datetime.now())  # noqa: DTZ005
+        upcoming = expression.next_run(datetime.now())
         if upcoming is None:
             self._next_run_label.setText("Valid, but never occurs")
         else:
