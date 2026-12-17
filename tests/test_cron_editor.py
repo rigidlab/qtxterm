@@ -283,3 +283,71 @@ def test_the_open_editor_holds_off_a_preset_reload_too(qtbot, tmp_path: Path) ->
     dialog.reject()
 
     assert preset_store.reload_if_changed() is True
+
+
+class _Scheduler:
+    """What the editor asks of a scheduler when making a job."""
+
+    def __init__(self, instance: str | None) -> None:
+        self.instance = instance
+
+
+def test_a_new_job_runs_in_the_window_it_was_made_in(qtbot, tmp_path: Path) -> None:
+    cron_store, preset_store = make_stores(tmp_path)
+    dialog = CronEditorDialog(
+        cron_store, preset_store, scheduler=_Scheduler("trading"), create_new=True
+    )
+    qtbot.addWidget(dialog)
+
+    assert cron_store.jobs[0].instance == "trading"
+    assert dialog._instance_edit.text() == "trading"
+
+
+def test_a_blank_window_saves_as_default(qtbot, tmp_path: Path) -> None:
+    cron_store, preset_store = make_stores(tmp_path)
+    dialog = CronEditorDialog(cron_store, preset_store, create_new=True)
+    qtbot.addWidget(dialog)
+
+    assert dialog._instance_edit.text() == ""
+    dialog._save_current()
+
+    assert cron_store.jobs[0].instance == "default"
+
+
+def test_an_unusable_window_name_is_refused(qtbot, tmp_path: Path) -> None:
+    cron_store, preset_store = make_stores(tmp_path)
+    dialog = CronEditorDialog(cron_store, preset_store, create_new=True)
+    qtbot.addWidget(dialog)
+
+    dialog._instance_edit.setText("my window")
+
+    assert dialog._save_current() is False
+    assert "not saved" in dialog._next_run_label.text()
+    assert cron_store.jobs[0].instance == "default"
+
+
+def test_the_menu_says_which_jobs_this_window_runs(qtbot, tmp_path: Path) -> None:
+    from qtxterm.cron_scheduler import CronScheduler
+
+    cron_store, preset_store = make_stores(
+        tmp_path,
+        jobs=[
+            CronJob(name="Here", expression="0 2 * * *", preset_name="Backup"),
+            CronJob(
+                name="There",
+                expression="0 3 * * *",
+                preset_name="Backup",
+                instance="trading",
+            ),
+        ],
+    )
+    scheduler = CronScheduler(cron_store, preset_store, None, instance="default")
+    menu = CronMenu(cron_store, preset_store, scheduler=scheduler)
+    qtbot.addWidget(menu)
+
+    texts = [a.text() for a in menu.actions() if not a.isSeparator()]
+
+    assert texts[0] == "Runs jobs for: default"
+    assert not menu.actions()[0].isEnabled()
+    assert "Here  (0 2 * * *)" in texts
+    assert "There  (0 3 * * *)  - in trading" in texts

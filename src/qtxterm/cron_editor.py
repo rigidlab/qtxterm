@@ -19,6 +19,11 @@ from PySide6.QtWidgets import (
 )
 
 from qtxterm.cron import CronError, CronExpression, CronJob, CronStore
+from qtxterm.instance import (
+    DEFAULT_INSTANCE,
+    InstanceNameError,
+    validate_instance_name,
+)
 from qtxterm.presets import CATEGORY_MACROS, PresetStore, in_category
 
 TITLE = "Manage Cron Jobs"
@@ -36,8 +41,13 @@ _SYNTAX_HINT = (
 # Jobs run while the app is open and nothing is replayed afterwards, which is
 # the one thing about this that will surprise someone who knows crontab.
 _SCOPE_HINT = (
-    "Jobs run only while qtxterm is open. Nothing missed while it was closed "
-    "is caught up on."
+    "Jobs run only while their window is open. Nothing missed while it was "
+    "closed is caught up on."
+)
+
+_WINDOW_HINT = (
+    "Start a named window with <code>qtxterm --name trading</code>. "
+    "A window started without <code>--name</code> is <i>default</i>."
 )
 
 
@@ -95,6 +105,11 @@ class CronEditorDialog(QDialog):
         self._schedule_edit.setPlaceholderText("*/15 * * * *")
         self._schedule_edit.textChanged.connect(self._on_schedule_changed)
         self._preset_combo = QComboBox()
+        self._instance_edit = QLineEdit()
+        self._instance_edit.setPlaceholderText(DEFAULT_INSTANCE)
+        self._instance_edit.setToolTip(
+            "Name of the qtxterm window that runs this job. No other window runs it."
+        )
         self._enabled_check = QCheckBox("Enabled")
 
         self._next_run_label = QLabel()
@@ -103,6 +118,8 @@ class CronEditorDialog(QDialog):
         syntax_label.setWordWrap(True)
         scope_label = QLabel(_SCOPE_HINT)
         scope_label.setWordWrap(True)
+        window_label = QLabel(_WINDOW_HINT)
+        window_label.setWordWrap(True)
 
         form.addRow("Name", self._name_edit)
         form.addRow("Group", self._group_edit)
@@ -110,6 +127,8 @@ class CronEditorDialog(QDialog):
         form.addRow("", self._next_run_label)
         form.addRow("", syntax_label)
         form.addRow("Runs", self._preset_combo)
+        form.addRow("In window", self._instance_edit)
+        form.addRow("", window_label)
         form.addRow("", self._enabled_check)
         form.addRow("", scope_label)
 
@@ -171,6 +190,10 @@ class CronEditorDialog(QDialog):
         self._name_edit.setText(job.name)
         self._group_edit.setText(job.group or "")
         self._schedule_edit.setText(job.expression)
+        # Blank for the default, matching the placeholder: most jobs never
+        # name a window, and "default" typed into every one is clutter.
+        instance = job.instance or DEFAULT_INSTANCE
+        self._instance_edit.setText("" if instance == DEFAULT_INSTANCE else instance)
         self._enabled_check.setChecked(job.enabled)
         index = self._preset_combo.findData(job.preset_name)
         if index >= 0:
@@ -208,10 +231,17 @@ class CronEditorDialog(QDialog):
                 name="New Job",
                 expression="*/15 * * * *",
                 preset_name=presets[0].name if presets else "",
+                # The window you are in: a job made in the "trading" window
+                # is almost certainly meant to run there.
+                instance=self._this_instance(),
             )
         )
         self._reload_list()
         self._list.setCurrentRow(len(self._store.jobs) - 1)
+
+    def _this_instance(self) -> str:
+        instance = self._scheduler.instance if self._scheduler else None
+        return instance or DEFAULT_INSTANCE
 
     def _delete_job(self) -> None:
         if self._current_index is None:
@@ -227,6 +257,7 @@ class CronEditorDialog(QDialog):
             expression=self._schedule_edit.text().strip() or "*/15 * * * *",
             preset_name=self._preset_combo.currentData() or "",
             enabled=self._enabled_check.isChecked(),
+            instance=self._instance_edit.text().strip() or DEFAULT_INSTANCE,
         )
 
     def _save_current(self) -> bool:
@@ -235,9 +266,11 @@ class CronEditorDialog(QDialog):
         job = self._job_from_form()
         try:
             job.schedule()
-        except CronError as exc:
-            # Refused rather than stored: a job with an unreadable schedule
-            # would sit there doing nothing.
+            job.instance = validate_instance_name(job.instance)
+        except (CronError, InstanceNameError) as exc:
+            # Refused rather than stored: a job with an unreadable schedule,
+            # or a window name no window can be started with, would sit there
+            # doing nothing.
             self._next_run_label.setText(f"⚠ not saved - {exc}")
             return False
         saved_index = self._current_index

@@ -857,15 +857,48 @@ Two things this deliberately does not fix:
   file, so an edit made in two windows inside the same minute still resolves
   last-writer-wins. Closing it properly means merging per entry, which needs
   stable ids the files do not have.
-- **Both instances still fire the same job**, each into its own tab, since
-  each runs its own scheduler. Cron is per-instance by design. If that ever
-  needs to change, the fix is a single-instance lock at launch, not a
-  fourth thing for the poll to do.
+- ~~**Both instances still fire the same job**~~ - fixed in Phase 4s.2 with
+  a lock per instance name, taken at launch, rather than with more polling.
 
 Implementation note: `config_store.py` holds this once and both stores
 inherit it - `PresetStore` and `CronStore` were already the same problem
 twice (a list of dataclasses, one JSON file, editors addressing entries by
 index), and the file handling is now the part they literally share.
+
+### Phase 4s.2 - Named instances ✅ done
+Several windows open at once is a normal way to use qtxterm, and before this
+every open window fired every job. Now each job fires in exactly one window,
+chosen by name.
+
+Chosen over two alternatives: *first window to start runs all jobs* (no setup,
+but which window runs cron depends on launch order) and *one window named
+as cron host in Preferences* (needs the same names and lock as this, and
+gives less control).
+
+- [x] **`qtxterm --name NAME`**; without it the window asks for `default`.
+      Parsed with `parse_known_args`, so Qt still gets its own options and
+      never sees ours (`-name` is a Qt option on X11).
+- [x] **One live process per name**, via a `QLockFile` per name under the
+      config dir's `instances/`. A window that cannot get its name still
+      opens - refusing to start would cost a terminal over a scheduler - but
+      fires nothing, and says so in its title, the status bar and the top of
+      the Cron menu.
+- [x] **Stale time 0.** QLockFile's default treats a lock older than 30s as
+      stale, which would hand the name to a second window after half a
+      minute. A *crashed* holder is still detected, by PID.
+- [x] **Jobs wait for their window.** When it closes, its jobs do not move to
+      another open window; they resume when a window with that name opens.
+      A job running somewhere nobody picked is the worse surprise.
+- [x] **`CronJob.instance`, defaulting to `default`**, so an existing
+      `cron.json` keeps firing in the window you get from a plain launch.
+      `null` from a hand-edit counts as `default`. Validated in the editor
+      like the schedule: a name no window could be started with is refused.
+- [x] **Names compare without case**, because on Windows and macOS the lock
+      for `Trading` and `trading` is the same file.
+- [x] New jobs default to the window they were made in; **Run Now** runs in
+      the window it is pressed in, whichever instance the job names.
+- [x] A `MainWindow` built without a name (tests, embedders) fires nothing,
+      so a test run can never fire the user's real jobs.
 
 Implementation notes:
 

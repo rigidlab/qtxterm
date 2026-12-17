@@ -12,6 +12,7 @@ from datetime import datetime
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from qtxterm.cron import CronError, CronJob, CronStore
+from qtxterm.instance import DEFAULT_INSTANCE, same_instance
 from qtxterm.presets import CATEGORY_MACROS, Preset, PresetStore, category_of
 
 # The clock is only read to the minute, so a second is plenty of resolution
@@ -30,6 +31,11 @@ class CronScheduler(QObject):
 
     Config is re-read on the minute, so a job added in another instance is
     picked up here without a restart - see `refresh_config`.
+
+    Only jobs naming this window's `instance` fire here. `instance=None` is a
+    window that could not get its name - another process holds it - and fires
+    nothing on a schedule, since that process is already firing them. See
+    `instance.py`.
     """
 
     job_fired = Signal(str)
@@ -45,8 +51,10 @@ class CronScheduler(QObject):
         tabs,
         parent: QObject | None = None,
         clock=None,
+        instance: str | None = None,
     ) -> None:
         super().__init__(parent)
+        self.instance = instance
         self._cron_store = cron_store
         self._preset_store = preset_store
         self._tabs = tabs
@@ -98,10 +106,10 @@ class CronScheduler(QObject):
         self._cron_store.reload_if_changed()
 
     def run_due_jobs(self, minute: datetime) -> list[str]:
-        """Fire every enabled job whose schedule matches `minute`."""
+        """Fire every enabled job of this instance that matches `minute`."""
         fired: list[str] = []
         for job in list(self._cron_store.jobs):
-            if not job.enabled:
+            if not job.enabled or not self.owns(job):
                 continue
             try:
                 schedule = job.schedule()
@@ -112,8 +120,19 @@ class CronScheduler(QObject):
                 fired.append(job.name)
         return fired
 
+    def owns(self, job: CronJob) -> bool:
+        """Whether `job` is scheduled in this window."""
+        if self.instance is None:
+            return False
+        # `or`: a hand-edited cron.json can say "instance": null.
+        return same_instance(job.instance or DEFAULT_INSTANCE, self.instance)
+
     def run_now(self, job: CronJob) -> bool:
-        """Run `job` immediately. False if it could not run, having said why."""
+        """Run `job` immediately. False if it could not run, having said why.
+
+        Runs in this window whichever instance the job names: this is someone
+        pressing Run Now here, not the schedule.
+        """
         preset = self._preset_for(job)
         if preset is None:
             self.job_failed.emit(

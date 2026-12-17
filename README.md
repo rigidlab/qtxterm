@@ -19,7 +19,7 @@ own command. Shown in the default theme - several dark themes ship with it.*
   WSL distro, discovered at runtime.
 - **Commands and Macros** - saved one-liners sent to the terminal you're in;
   macros that open their own tabs *and* panes.
-- **Cron** - run a macro on a schedule for as long as the app is open.
+- **Cron** - run a macro on a schedule, in the window you name, for as long as it is open.
 - **Selection Actions** - search or pipe selected text, without interpolating it
   into a shell line.
 - **Browser tabs and panes** - a page beside a terminal.

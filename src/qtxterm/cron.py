@@ -22,6 +22,7 @@ from pathlib import Path
 import platformdirs
 
 from qtxterm.config_store import ConfigStore
+from qtxterm.instance import DEFAULT_INSTANCE
 
 # (name, low, high) per field, in the order they are written.
 _FIELDS = [
@@ -213,6 +214,10 @@ class CronJob:
     # are nested under it in the menu. A trading setup ends up with a job per
     # feed per session, which is more than a flat list wants to hold.
     group: str | None = None
+    # The qtxterm instance (`qtxterm --name ...`) that runs this job; no other
+    # window fires it. Defaulted so a cron.json from before instances existed
+    # keeps running in the window you get by just starting qtxterm.
+    instance: str = DEFAULT_INSTANCE
 
     def schedule(self) -> CronExpression:
         return CronExpression.parse(self.expression)

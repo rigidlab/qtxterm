@@ -11,6 +11,7 @@ from qtxterm.cron_menu import CronMenu
 from qtxterm.cron_scheduler import CronScheduler
 from qtxterm.exit_prefs import PaneExitStore
 from qtxterm.help_dialog import HelpDialog
+from qtxterm.instance import DEFAULT_INSTANCE, same_instance
 from qtxterm.keybindings import KeybindingStore
 from qtxterm.keybindings_dialog import KeybindingsDialog
 from qtxterm.menu_prefs import ContextMenuOrderStore
@@ -34,11 +35,37 @@ _GEOMETRY_KEY = "window/geometry"
 _DOCK_STATE_KEY = "window/dockState"
 
 
+def window_title(instance: str | None, wanted: str | None) -> str:
+    """The name a window runs jobs for, so two windows can be told apart.
+
+    Plain for the default instance: that is what one ordinary window is, and
+    a name in its title would only be noise.
+    """
+    if instance is not None:
+        if same_instance(instance, DEFAULT_INSTANCE):
+            return "qtxterm"
+        return f"qtxterm - {instance}"
+    if wanted is not None:
+        return f"qtxterm - no cron ({wanted!r} is open elsewhere)"
+    return "qtxterm"
+
+
 class MainWindow(QMainWindow):
-    def __init__(self, settings: QSettings | None = None) -> None:
+    def __init__(
+        self,
+        settings: QSettings | None = None,
+        instance: str | None = None,
+        wanted: str | None = None,
+    ) -> None:
+        """`instance` is the name this window holds and runs cron jobs for.
+
+        None means it runs none: either it asked for `wanted` and another
+        window already holds that, or - with `wanted` None too - it was built
+        by a test or an embedder, which should not fire the user's real jobs.
+        """
         super().__init__()
         self._settings = settings or make_settings()
-        self.setWindowTitle("qtxterm")
+        self.setWindowTitle(window_title(instance, wanted))
         # Also set per-window, not just on QApplication: keeps the title bar
         # icon correct for windows created outside app.main() (tests, embedding).
         self.setWindowIcon(app_icon())
@@ -116,10 +143,14 @@ class MainWindow(QMainWindow):
 
         # Started here rather than in app.main() so a window built by a test
         # or an embedder gets a working scheduler too - it only ever acts on
-        # its own tabs.
+        # its own tabs, and only fires jobs naming `instance`.
         self._cron_store = CronStore()
         self._cron_scheduler = CronScheduler(
-            self._cron_store, self._preset_store, self._tabs, parent=self
+            self._cron_store,
+            self._preset_store,
+            self._tabs,
+            parent=self,
+            instance=instance,
         )
         self._cron_scheduler.job_failed.connect(self._on_cron_job_failed)
         self._cron_scheduler.start()
@@ -130,6 +161,14 @@ class MainWindow(QMainWindow):
             scheduler=self._cron_scheduler,
         )
         self.menuBar().addMenu(self._cron_menu)
+        if instance is None and wanted is not None:
+            # Also in the title and the Cron menu; this is the one moment
+            # someone is looking at the window and wondering.
+            self.statusBar().showMessage(
+                f"{wanted!r} is already open in another window, "
+                "so no cron jobs run in this one",
+                15000,
+            )
 
         # One menu shared by every tab - it rebuilds itself on store changes,
         # so there's nothing per-tab to keep in sync.

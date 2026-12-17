@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QMenu, QWidget
 
 from qtxterm.cron import CronJob, CronStore
 from qtxterm.cron_editor import TITLE, CronEditorDialog
+from qtxterm.instance import DEFAULT_INSTANCE
 
 # add_submenu/clear_menu are generic menu helpers that happen to live beside
 # the preset menus: the first keeps a submenu owned by Qt, the second
@@ -39,6 +40,9 @@ class CronMenu(QMenu):
     def reload(self) -> None:
         clear_menu(self)
 
+        if self._scheduler is not None:
+            self._add_instance_header()
+            self.addSeparator()
         for group_name, jobs in self._grouped_jobs():
             target = self if group_name is None else add_submenu(self, group_name)
             for index, job in jobs:
@@ -66,8 +70,22 @@ class CronMenu(QMenu):
         )
         return [(name, groups[name]) for name in ordered]
 
+    def _add_instance_header(self) -> None:
+        """Which jobs this window runs - not obvious with several open."""
+        instance = self._scheduler.instance
+        if instance is None:
+            text = "No jobs run in this window: its name is open elsewhere"
+        else:
+            text = f"Runs jobs for: {instance}"
+        self.addAction(text).setEnabled(False)
+
     def _add_job_action(self, menu, index: int, job: CronJob) -> None:
-        action = menu.addAction(f"{job.name}  ({job.expression})")
+        label = f"{job.name}  ({job.expression})"
+        if self._scheduler is not None and not self._scheduler.owns(job):
+            # Still listed and still toggleable - the file is shared - but
+            # marked, so a checked job that never fires here is explained.
+            label += f"  - in {job.instance or DEFAULT_INSTANCE}"
+        action = menu.addAction(label)
         action.setCheckable(True)
         action.setChecked(job.enabled)
         action.toggled.connect(lambda checked, i=index: self._set_enabled(i, checked))

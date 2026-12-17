@@ -393,10 +393,31 @@ Three things to know:
 - **A job names its Macro.** Rename or delete that Macro and the job says so
   in the status bar rather than running something else.
 - **Two qtxterm windows share one set of jobs.** Add or edit a job in one and
-  the other picks it up within a minute, no restart needed. Note that each
-  window runs its own schedule, so a job fires once per open window, each
-  into its own tab. If that isn't what you want, keep one window open, or
-  turn the job off in the others.
+  the other picks it up within a minute, no restart needed.
+
+### Which window runs a job
+
+Each job runs in one window only, chosen by name. Start a named window from
+a terminal or a shortcut:
+
+    qtxterm --name trading
+
+A window started without `--name` is called `default`, and that is where a
+job runs unless you set its **In window** field. A new job starts out set to
+the window you created it in. Names are letters, digits, `.`, `-` and `_`,
+and case doesn't matter (`Trading` and `trading` are the same window).
+
+- **Only one window can hold a name at a time.** Start a second `trading`
+  (or a second plain `qtxterm`) and it opens normally but runs no jobs. Its
+  title and the top of its Cron menu say so. That is what keeps a job
+  from firing twice.
+- **When a window closes, its jobs wait.** They don't move to another open
+  window. They start again when a window with that name is opened.
+- The **Cron** menu starts with the name this window runs jobs for, and
+  marks every job that belongs to another window with `- in <name>`. You can
+  still turn those on and off from here.
+- **Run Now** runs the job in the window you press it in, whichever window
+  the job belongs to.
 
 ## Ordering
 

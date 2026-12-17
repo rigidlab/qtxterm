@@ -41,14 +41,15 @@ class FakeTabs:
         self.open_tabs.remove(widget)
 
 
-def make(tmp_path, jobs=(), presets=()):
+def make(tmp_path, jobs=(), presets=(), instance: str | None = "default"):
     cron_store = CronStore(path=tmp_path / "cron.json")
     for job in jobs:
         cron_store.jobs.append(job)
     preset_store = PresetStore(path=tmp_path / "presets.json")
     preset_store.presets = list(presets)
     tabs = FakeTabs()
-    return CronScheduler(cron_store, preset_store, tabs), tabs, cron_store
+    scheduler = CronScheduler(cron_store, preset_store, tabs, instance=instance)
+    return scheduler, tabs, cron_store
 
 
 def test_a_matching_job_runs_its_preset(tmp_path) -> None:
@@ -203,7 +204,9 @@ def test_a_job_added_by_another_instance_fires_without_a_restart(tmp_path) -> No
     preset_store = PresetStore(path=preset_path)
     preset_store.presets = [Preset(name="Backup", lines=["x"], target="new_tab")]
     preset_store.save()
-    scheduler = CronScheduler(CronStore(path=cron_path), preset_store, FakeTabs())
+    scheduler = CronScheduler(
+        CronStore(path=cron_path), preset_store, FakeTabs(), instance="default"
+    )
 
     elsewhere = CronStore(path=cron_path)
     elsewhere.add(CronJob(name="Nightly", expression="0 2 * * *", preset_name="Backup"))
@@ -220,7 +223,7 @@ def test_a_macro_added_by_another_instance_arrives_with_its_job(tmp_path) -> Non
     preset_store.presets = []
     preset_store.save()
     cron_store = CronStore(path=cron_path)
-    scheduler = CronScheduler(cron_store, preset_store, FakeTabs())
+    scheduler = CronScheduler(cron_store, preset_store, FakeTabs(), instance="default")
     failures = []
     scheduler.job_failed.connect(lambda name, why: failures.append((name, why)))
 
@@ -246,7 +249,7 @@ def test_a_job_deleted_elsewhere_stops_firing(tmp_path) -> None:
     cron_store.add(
         CronJob(name="Nightly", expression="0 2 * * *", preset_name="Backup")
     )
-    scheduler = CronScheduler(cron_store, preset_store, FakeTabs())
+    scheduler = CronScheduler(cron_store, preset_store, FakeTabs(), instance="default")
 
     elsewhere = CronStore(path=cron_path)
     elsewhere.delete(0)
@@ -266,7 +269,7 @@ def test_a_reload_keeps_a_running_job_pointed_at_its_own_tab(tmp_path) -> None:
         CronJob(name="Nightly", expression="0 2 * * *", preset_name="Backup")
     )
     tabs = FakeTabs()
-    scheduler = CronScheduler(cron_store, preset_store, tabs)
+    scheduler = CronScheduler(cron_store, preset_store, tabs, instance="default")
 
     scheduler.run_due_jobs(at("2026-08-17 02:00"))
     first_tab = tabs.open_tabs[0]
@@ -281,3 +284,78 @@ def test_a_reload_keeps_a_running_job_pointed_at_its_own_tab(tmp_path) -> None:
 
     assert tabs.open_tabs == [first_tab]
     assert [terminal for terminal, _ in tabs.fed] == [first_tab, first_tab]
+
+
+# -- instances ---------------------------------------------------------------
+
+
+def _every_minute(instance: str) -> CronJob:
+    return CronJob(
+        name=f"Job for {instance}",
+        expression="* * * * *",
+        preset_name="Backup",
+        instance=instance,
+    )
+
+
+_BACKUP = Preset(name="Backup", lines=["x"], target="new_tab")
+
+
+def test_a_job_fires_only_in_the_instance_it_names(tmp_path) -> None:
+    jobs = [_every_minute("default"), _every_minute("trading")]
+
+    default, _, _ = make(tmp_path, jobs, [_BACKUP], instance="default")
+    trading, _, _ = make(tmp_path, jobs, [_BACKUP], instance="trading")
+
+    assert default.run_due_jobs(at("2026-08-17 02:00")) == ["Job for default"]
+    assert trading.run_due_jobs(at("2026-08-17 02:00")) == ["Job for trading"]
+
+
+def test_instance_names_ignore_case(tmp_path) -> None:
+    """One lock file on Windows/macOS, so one instance everywhere."""
+    scheduler, _, _ = make(
+        tmp_path, [_every_minute("Trading")], [_BACKUP], instance="trading"
+    )
+
+    assert scheduler.run_due_jobs(at("2026-08-17 02:00")) == ["Job for Trading"]
+
+
+def test_a_window_without_its_name_fires_nothing(tmp_path) -> None:
+    """Another process holds the name and is already firing these jobs."""
+    scheduler, tabs, _ = make(
+        tmp_path, [_every_minute("default")], [_BACKUP], instance=None
+    )
+
+    assert scheduler.run_due_jobs(at("2026-08-17 02:00")) == []
+    assert tabs.open_tabs == []
+
+
+def test_a_job_saved_before_instances_existed_runs_in_default(tmp_path) -> None:
+    path = tmp_path / "cron.json"
+    path.write_text(
+        '[{"name": "Old", "expression": "* * * * *", "preset_name": "Backup"}]',
+        encoding="utf-8",
+    )
+    preset_store = PresetStore(path=tmp_path / "presets.json")
+    preset_store.presets = [_BACKUP]
+    scheduler = CronScheduler(
+        CronStore(path=path), preset_store, FakeTabs(), instance="default"
+    )
+
+    assert scheduler.run_due_jobs(at("2026-08-17 02:00")) == ["Old"]
+
+
+def test_a_null_instance_in_the_file_means_default(tmp_path) -> None:
+    job = _every_minute("default")
+    job.instance = None  # type: ignore[assignment] - what a hand-edit can do
+    scheduler, _, _ = make(tmp_path, [job], [_BACKUP], instance="default")
+
+    assert scheduler.run_due_jobs(at("2026-08-17 02:00")) == ["Job for default"]
+
+
+def test_run_now_ignores_the_instance(tmp_path) -> None:
+    """Someone pressed Run Now in this window; that is not the schedule."""
+    scheduler, tabs, _ = make(tmp_path, [], [_BACKUP], instance="default")
+
+    assert scheduler.run_now(_every_minute("trading")) is True
+    assert len(tabs.fed) == 1
