@@ -166,7 +166,7 @@ def test_help_menu_about_action_opens_the_dialog(
     qtbot, monkeypatch, tmp_path: Path
 ) -> None:
     """exec() is monkeypatched - a real modal would block the test run."""
-    import qtxterm.main_window as main_window
+    from qtxterm import main_window
 
     opened = []
 

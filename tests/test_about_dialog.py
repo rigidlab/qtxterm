@@ -28,7 +28,7 @@ def test_copy_puts_the_details_on_the_clipboard(qtbot) -> None:
 
 def test_dialog_survives_a_missing_logo(qtbot, monkeypatch, tmp_path) -> None:
     """Assets can be absent from a broken install; the build info still matters."""
-    import qtxterm.about_dialog as about_dialog
+    from qtxterm import about_dialog
 
     monkeypatch.setattr(about_dialog, "LOGO_PATH", tmp_path / "gone.svg")
 
