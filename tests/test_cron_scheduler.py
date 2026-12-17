@@ -12,7 +12,7 @@ from qtxterm.presets import Preset, PresetStore
 
 def at(text: str) -> datetime:
     # Naive on purpose: cron matches local wall-clock time, like the app.
-    return datetime.strptime(text, "%Y-%m-%d %H:%M")  # noqa: DTZ007
+    return datetime.strptime(text, "%Y-%m-%d %H:%M")
 
 
 class FakeTabs:
