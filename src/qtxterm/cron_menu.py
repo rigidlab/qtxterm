@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QMenu, QWidget
 
 from qtxterm.cron import CronJob, CronStore
@@ -23,6 +24,9 @@ class CronMenu(QMenu):
     menu to answer, and toggling one should not require a dialog.
     """
 
+    # The window owns the name and its lock, so the menu only asks.
+    rename_requested = Signal()
+
     def __init__(
         self,
         store: CronStore,
@@ -42,6 +46,8 @@ class CronMenu(QMenu):
 
         if self._scheduler is not None:
             self._add_instance_header()
+            rename_action = self.addAction("Rename This Window...")
+            rename_action.triggered.connect(self.rename_requested)
             self.addSeparator()
         for group_name, jobs in self._grouped_jobs():
             target = self if group_name is None else add_submenu(self, group_name)

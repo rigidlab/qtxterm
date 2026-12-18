@@ -411,6 +411,12 @@ and case doesn't matter (`Trading` and `trading` are the same window).
   (or a second plain `qtxterm`) and it opens normally but runs no jobs. Its
   title and the top of its Cron menu say so. That is what keeps a job
   from firing twice.
+- **Cron → Rename This Window...** changes the name of an open window. It
+  takes the new name first and only then lets go of the old one, so if the
+  new name is in use nothing changes. That is also how a window that
+  opened without cron (its name was taken) can start running jobs: rename it
+  to a free name. Jobs that named the old name stay with it and wait. The
+  rename lasts until the window closes; use `--name` for a name at launch.
 - **When a window closes, its jobs wait.** They don't move to another open
   window. They start again when a window with that name is opened.
 - The **Cron** menu starts with the name this window runs jobs for, and

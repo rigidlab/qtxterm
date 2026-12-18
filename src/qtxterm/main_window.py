@@ -1,8 +1,17 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QSettings, Qt
+from pathlib import Path
+
+from PySide6.QtCore import QLockFile, QSettings, Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QApplication, QDockWidget, QMainWindow, QStyle
+from PySide6.QtWidgets import (
+    QApplication,
+    QDockWidget,
+    QInputDialog,
+    QMainWindow,
+    QMessageBox,
+    QStyle,
+)
 
 from qtxterm.about_dialog import AboutDialog
 from qtxterm.appearance import AppearanceStore
@@ -12,7 +21,13 @@ from qtxterm.cron_menu import CronMenu
 from qtxterm.cron_scheduler import CronScheduler
 from qtxterm.exit_prefs import PaneExitStore
 from qtxterm.help_dialog import HelpDialog
-from qtxterm.instance import DEFAULT_INSTANCE, same_instance
+from qtxterm.instance import (
+    DEFAULT_INSTANCE,
+    InstanceNameError,
+    claim_instance,
+    same_instance,
+    validate_instance_name,
+)
 from qtxterm.keybindings import KeybindingStore
 from qtxterm.keybindings_dialog import KeybindingsDialog
 from qtxterm.menu_prefs import ContextMenuOrderStore
@@ -57,15 +72,23 @@ class MainWindow(QMainWindow):
         settings: QSettings | None = None,
         instance: str | None = None,
         wanted: str | None = None,
+        lock: QLockFile | None = None,
+        lock_dir: Path | None = None,
     ) -> None:
         """`instance` is the name this window holds and runs cron jobs for.
 
         None means it runs none: either it asked for `wanted` and another
         window already holds that, or - with `wanted` None too - it was built
         by a test or an embedder, which should not fire the user's real jobs.
+
+        `lock` is what holds `instance`, kept here for the window's lifetime
+        so a rename can swap it; `lock_dir` is where a rename looks for one.
         """
         super().__init__()
         self._settings = settings or make_settings()
+        self._instance_lock = lock
+        self._lock_dir = lock_dir
+        self._wanted_instance = wanted
         self.setWindowTitle(window_title(instance, wanted))
         # Also set per-window, not just on QApplication: keeps the title bar
         # icon correct for windows created outside app.main() (tests, embedding).
@@ -161,6 +184,7 @@ class MainWindow(QMainWindow):
             parent=self,
             scheduler=self._cron_scheduler,
         )
+        self._cron_menu.rename_requested.connect(self.ask_rename_instance)
         self.menuBar().addMenu(self._cron_menu)
         if instance is None and wanted is not None:
             # Also in the title and the Cron menu; this is the one moment
@@ -271,6 +295,69 @@ class MainWindow(QMainWindow):
         self._file_menu.addSeparator()
         exit_action = self._file_menu.addAction("Exit")
         exit_action.triggered.connect(self.close)
+
+    @property
+    def instance(self) -> str | None:
+        return self._cron_scheduler.instance
+
+    def ask_rename_instance(self) -> None:
+        current = self.instance or self._wanted_instance or DEFAULT_INSTANCE
+        name, accepted = QInputDialog.getText(
+            self,
+            "Rename This Window",
+            "Cron jobs whose window is this name run here.\n"
+            "The name lasts until this window closes.\n"
+            "To start qtxterm with a name: qtxterm --name NAME",
+            text=current,
+        )
+        if not accepted:
+            return
+        try:
+            self.rename_instance(name)
+        except InstanceNameError as exc:
+            QMessageBox.warning(self, "Rename This Window", str(exc))
+
+    def rename_instance(self, name: str) -> None:
+        """Run cron jobs for `name` from now on, or raise and change nothing.
+
+        The new name is locked before the old one is let go, so a refused
+        rename leaves this window exactly as it was - never between names.
+        Jobs naming the old name stay with it and wait for a window that
+        takes it; they do not follow the rename.
+        """
+        name = validate_instance_name(name)
+        old = self.instance
+        if old is not None and same_instance(name, old):
+            # Same lock file (names ignore case), so only the spelling changes.
+            lock = self._instance_lock
+        else:
+            lock = claim_instance(name, self._lock_dir)
+            if lock is None:
+                raise InstanceNameError(
+                    f"{name!r} is already open in another window. "
+                    "Close that one first, or pick another name."
+                )
+            if self._instance_lock is not None:
+                self._instance_lock.unlock()
+        self._instance_lock = lock
+        self._wanted_instance = name
+        self._cron_scheduler.instance = name
+        self.setWindowTitle(window_title(name, name))
+        self._cron_menu.reload()
+
+        message = f"This window now runs cron jobs for {name!r}"
+        if old is not None and not same_instance(name, old):
+            waiting = sum(
+                1
+                for job in self._cron_store.jobs
+                if same_instance(job.instance or DEFAULT_INSTANCE, old)
+            )
+            if waiting:
+                message += (
+                    f". {waiting} job(s) for {old!r} will wait for a window "
+                    "with that name"
+                )
+        self.statusBar().showMessage(message, 15000)
 
     def _on_cron_job_failed(self, name: str, reason: str) -> None:
         """Say it in the status bar rather than a dialog.

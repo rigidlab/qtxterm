@@ -899,6 +899,13 @@ gives less control).
       the window it is pressed in, whichever instance the job names.
 - [x] A `MainWindow` built without a name (tests, embedders) fires nothing,
       so a test run can never fire the user's real jobs.
+- [x] **Cron → Rename This Window...** The window owns its lock (not
+      `app.main`) so it can swap it. The new name is claimed before the old
+      one is released: a refused rename leaves the window as it was, never
+      between names. A case-only change keeps the same lock, since it is the
+      same file. Jobs stay with the old name - the same "jobs wait for their
+      window" rule - and the status bar says how many were left waiting.
+      Not persisted: `--name` stays the one way to choose a name at launch.
 
 Implementation notes:
 

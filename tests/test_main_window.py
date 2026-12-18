@@ -15,6 +15,8 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QDockWidget
 
 from conftest import FakePtySession
+from qtxterm.cron import CronJob
+from qtxterm.instance import InstanceNameError, claim_instance
 from qtxterm.main_window import MainWindow
 
 
@@ -249,3 +251,112 @@ def test_a_terminal_can_be_opened_again_after_the_last_one_closed(
     window._tabs.new_tab(pty_session=FakePtySession())
 
     assert window._tabs.count() == 1
+
+
+# -- renaming the instance ---------------------------------------------------
+
+
+def _named_window(qtbot, tmp_path: Path, name: str | None) -> MainWindow:
+    locks = tmp_path / "locks"
+    lock = claim_instance(name, locks) if name is not None else None
+    window = MainWindow(
+        settings=make_settings(tmp_path),
+        instance=name if lock is not None else None,
+        wanted=name,
+        lock=lock,
+        lock_dir=locks,
+    )
+    qtbot.addWidget(window)
+    return window
+
+
+def test_rename_moves_the_window_to_the_new_name(qtbot, tmp_path: Path) -> None:
+    window = _named_window(qtbot, tmp_path, "trading")
+
+    window.rename_instance("feeds")
+
+    assert window.instance == "feeds"
+    assert window.windowTitle() == "qtxterm - feeds"
+    assert "Runs jobs for: feeds" in [a.text() for a in window._cron_menu.actions()]
+    # The old name is free for another window; the new one is not.
+    assert claim_instance("trading", tmp_path / "locks") is not None
+    assert claim_instance("feeds", tmp_path / "locks") is None
+
+
+def test_rename_to_a_name_in_use_changes_nothing(qtbot, tmp_path: Path) -> None:
+    other = claim_instance("feeds", tmp_path / "locks")
+    assert other is not None
+    window = _named_window(qtbot, tmp_path, "trading")
+
+    with pytest.raises(InstanceNameError, match="already open"):
+        window.rename_instance("feeds")
+
+    assert window.instance == "trading"
+    assert window.windowTitle() == "qtxterm - trading"
+    assert claim_instance("trading", tmp_path / "locks") is None  # still held
+
+
+def test_rename_to_an_unusable_name_changes_nothing(qtbot, tmp_path: Path) -> None:
+    window = _named_window(qtbot, tmp_path, "trading")
+
+    with pytest.raises(InstanceNameError):
+        window.rename_instance("my window")
+
+    assert window.instance == "trading"
+
+
+def test_a_window_without_cron_can_rename_itself_into_it(qtbot, tmp_path: Path) -> None:
+    """The way out for a second window whose name was already taken."""
+    taken = claim_instance("trading", tmp_path / "locks")
+    assert taken is not None
+    window = _named_window(qtbot, tmp_path, "trading")
+    assert window.instance is None
+
+    window.rename_instance("trading-2")
+
+    assert window.instance == "trading-2"
+    assert window.windowTitle() == "qtxterm - trading-2"
+
+
+def test_rename_changing_only_case_keeps_the_lock(qtbot, tmp_path: Path) -> None:
+    window = _named_window(qtbot, tmp_path, "trading")
+
+    window.rename_instance("Trading")
+
+    assert window.instance == "Trading"
+    assert claim_instance("trading", tmp_path / "locks") is None
+
+
+def test_rename_says_which_jobs_are_left_waiting(qtbot, tmp_path: Path) -> None:
+    window = _named_window(qtbot, tmp_path, "trading")
+    window._cron_store.jobs = [
+        CronJob(name="A", expression="* * * * *", preset_name="x", instance="trading"),
+        CronJob(name="B", expression="* * * * *", preset_name="x", instance="other"),
+    ]
+
+    window.rename_instance("feeds")
+
+    assert "1 job(s) for 'trading' will wait" in window.statusBar().currentMessage()
+
+
+def test_the_cron_menu_offers_rename(qtbot, tmp_path: Path, monkeypatch) -> None:
+    """getText is stubbed as cancelled - a real modal would block the run."""
+    from qtxterm import main_window
+
+    asked = []
+
+    def cancelled(*args, **kwargs):
+        asked.append(kwargs.get("text"))
+        return "", False
+
+    monkeypatch.setattr(main_window.QInputDialog, "getText", cancelled)
+    window = _named_window(qtbot, tmp_path, "trading")
+    action = next(
+        a for a in window._cron_menu.actions() if a.text() == "Rename This Window..."
+    )
+
+    with qtbot.waitSignal(window._cron_menu.rename_requested, timeout=1000):
+        action.trigger()
+
+    assert asked == ["trading"]
+    assert window.instance == "trading"

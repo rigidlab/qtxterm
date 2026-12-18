@@ -54,10 +54,12 @@ def main() -> int:
         QMessageBox.critical(None, "qtxterm", f"Could not start qtxterm.\n\n{exc}")
         return 2
 
-    # Held in this frame, which lives until the app exits: dropping the
-    # reference would release the name while the window is still open.
+    # The window keeps the lock for as long as it is open - dropping the
+    # reference would release the name - and swaps it on a rename.
     lock = claim_instance(name)
-    window = MainWindow(instance=name if lock is not None else None, wanted=name)
+    window = MainWindow(
+        instance=name if lock is not None else None, wanted=name, lock=lock
+    )
     window.show()
     return app.exec()
 
