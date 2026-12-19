@@ -19,6 +19,7 @@ from qtxterm.branding import app_icon
 from qtxterm.cron import CronStore
 from qtxterm.cron_menu import CronMenu
 from qtxterm.cron_scheduler import CronScheduler
+from qtxterm.cron_status import CronStatusLabel
 from qtxterm.exit_prefs import PaneExitStore
 from qtxterm.help_dialog import HelpDialog
 from qtxterm.instance import (
@@ -186,6 +187,12 @@ class MainWindow(QMainWindow):
         )
         self._cron_menu.rename_requested.connect(self.ask_rename_instance)
         self.menuBar().addMenu(self._cron_menu)
+        # Permanent, so it stays on the right while transient messages (a
+        # job that failed, a rename) come and go on the left.
+        self._cron_status = CronStatusLabel(
+            self._cron_store, self._cron_scheduler, wanted=wanted, parent=self
+        )
+        self.statusBar().addPermanentWidget(self._cron_status)
         if instance is None and wanted is not None:
             # Also in the title and the Cron menu; this is the one moment
             # someone is looking at the window and wondering.
@@ -344,6 +351,8 @@ class MainWindow(QMainWindow):
         self._cron_scheduler.instance = name
         self.setWindowTitle(window_title(name, name))
         self._cron_menu.reload()
+        self._cron_status.wanted = name
+        self._cron_status.refresh()
 
         message = f"This window now runs cron jobs for {name!r}"
         if old is not None and not same_instance(name, old):

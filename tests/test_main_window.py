@@ -360,3 +360,16 @@ def test_the_cron_menu_offers_rename(qtbot, tmp_path: Path, monkeypatch) -> None
 
     assert asked == ["trading"]
     assert window.instance == "trading"
+
+
+def test_the_status_bar_follows_a_rename(qtbot, tmp_path: Path) -> None:
+    taken = claim_instance("trading", tmp_path / "locks")
+    assert taken is not None
+    window = _named_window(qtbot, tmp_path, "trading")
+    assert (
+        window._cron_status.text() == "Cron: off - 'trading' is open in another window"
+    )
+
+    window.rename_instance("feeds")
+
+    assert window._cron_status.text().startswith("Cron (feeds): ")

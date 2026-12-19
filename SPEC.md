@@ -906,6 +906,14 @@ gives less control).
       same file. Jobs stay with the old name - the same "jobs wait for their
       window" rule - and the status bar says how many were left waiting.
       Not persisted: `--name` stays the one way to choose a name at launch.
+- [x] **Cron line in the status bar** (`cron_status.py`): a permanent widget
+      on the right, so transient messages keep the left. One line - the
+      instance, the count of enabled jobs, and the next to fire; the tooltip
+      lists every job, including ones that can never fire or cannot be
+      parsed, rather than hiding them. Refreshed on the scheduler's new
+      `minute_passed` signal (when "next" goes stale), on store changes
+      (including another window's edits) and on rename. The wording is a
+      pure function, `cron_summary`, tested without a widget.
 
 Implementation notes:
 

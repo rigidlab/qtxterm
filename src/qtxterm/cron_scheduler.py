@@ -43,6 +43,9 @@ class CronScheduler(QObject):
     # deleted must say so - silently doing nothing every minute is the worst
     # possible behaviour for a scheduler.
     job_failed = Signal(str, str)
+    # Once per wall-clock minute, after that minute's jobs have fired. For
+    # anything showing "next run", which goes stale on exactly this beat.
+    minute_passed = Signal()
 
     def __init__(
         self,
@@ -86,6 +89,11 @@ class CronScheduler(QObject):
         self._last_minute = minute
         self.refresh_config()
         self.run_due_jobs(minute)
+        self.minute_passed.emit()
+
+    def now(self) -> datetime:
+        """The scheduler's clock, so whatever reports on it agrees with it."""
+        return self._clock()
 
     def refresh_config(self) -> None:
         """Pick up jobs and Macros written by another qtxterm instance.

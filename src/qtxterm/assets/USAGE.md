@@ -419,6 +419,11 @@ and case doesn't matter (`Trading` and `trading` are the same window).
   rename lasts until the window closes; use `--name` for a name at launch.
 - **When a window closes, its jobs wait.** They don't move to another open
   window. They start again when a window with that name is opened.
+- **The status bar** shows, on the right, this window's name, how many
+  enabled jobs run here, and which one fires next, for example
+  `Cron (mats): 3 jobs, next Stream futures tomorrow at 00:15`. Hover over
+  it for every job with its schedule and next run. A window that runs no
+  jobs says `Cron: off` and why.
 - The **Cron** menu starts with the name this window runs jobs for, and
   marks every job that belongs to another window with `- in <name>`. You can
   still turn those on and off from here.
