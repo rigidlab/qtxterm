@@ -47,10 +47,10 @@ jobs:
         run: uv sync --frozen
 
       - name: Lint
-        run: uv run ruff check src/
+        run: uv run ruff check .
 
       - name: Format check
-        run: uv run ruff format --check src/
+        run: uv run ruff format --check .
 
       - name: Test
         env:

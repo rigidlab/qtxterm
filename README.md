@@ -68,9 +68,9 @@ One logical change per commit, and add or update tests as you go.
 
 ### Test locally
 ```bash
-uv run pytest            # ~340 tests, about 15 seconds
-uv run ruff check src/
-uv run ruff format src/  # CI runs --check; both cover src/ only
+uv run pytest            # ~570 tests, about 20 seconds
+uv run ruff check .
+uv run ruff format .     # CI runs --check
 ```
 
 The soak test is excluded from that run and from CI because it takes minutes.
