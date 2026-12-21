@@ -99,7 +99,7 @@ class CronScheduler(QObject):
         """Pick up jobs and Macros written by another qtxterm instance.
 
         Polled here rather than watched, for two reasons. This tick already
-        happens every second, so checking on the minute costs a stat and no
+        happens every second, so checking on the minute costs a small read and no
         extra wakeup at all - where a QFileSystemWatcher costs a worker
         thread, and silently stops watching when a file is *replaced*, which
         is exactly what the atomic save in `ConfigStore` does. And a minute

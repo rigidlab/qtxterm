@@ -168,3 +168,25 @@ def test_presets_reload_the_same_way(tmp_path) -> None:
 
     assert here.reload_if_changed() is True
     assert here.presets[-1].name == "Deploy"
+
+
+def test_a_same_size_edit_in_the_same_clock_tick_is_still_seen(tmp_path) -> None:
+    """Two saves inside one timestamp tick, same length: "0 2" becomes "0 3".
+
+    The mtime is put back by hand so this does not depend on how fine the
+    filesystem's clock is - which is what made the scheduler test flaky.
+    """
+    import os
+
+    path = tmp_path / "cron.json"
+    here, elsewhere = CronStore(path=path), CronStore(path=path)
+    elsewhere.add(job("Nightly", "0 2 * * *"))
+    here.reload_if_changed()
+    before = path.stat()
+
+    elsewhere.update(0, job("Nightly", "0 3 * * *"))
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+    assert path.stat().st_size == before.st_size
+
+    assert here.reload_if_changed() is True
+    assert here.jobs[0].expression == "0 3 * * *"

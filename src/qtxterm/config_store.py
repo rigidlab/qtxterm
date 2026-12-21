@@ -20,11 +20,12 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
-# What we compare to decide the file changed under us. mtime alone is too
-# coarse on filesystems with a 1-2s timestamp granularity (FAT, some network
-# shares), where two writes in the same second look identical; the size
-# catches the common case of those two writes differing in length.
-_Stamp = tuple[int, int] | None
+# What we compare to decide the file changed under us: its bytes. An
+# (mtime, size) stamp misses an edit of the same length saved within one tick
+# of the filesystem clock - "0 2 * * *" becoming "0 3 * * *" - and these files
+# are a few KB, read at most once a minute, so comparing the content costs
+# nothing worth saving. None means "no file".
+_Content = bytes | None
 
 
 class ConfigStore(QObject):
@@ -40,7 +41,7 @@ class ConfigStore(QObject):
     def __init__(self, path: Path) -> None:
         super().__init__()
         self.path = path
-        self._stamp: _Stamp = None
+        self._content: _Content = None
         self._suspended = 0
 
     # -- subclass hooks ----------------------------------------------------
@@ -58,12 +59,16 @@ class ConfigStore(QObject):
     # -- file handling -----------------------------------------------------
 
     def load(self) -> None:
-        if not self.path.exists():
-            self._stamp = None
+        # One read for both the parse and the comparison: reading, then
+        # stamping separately, would miss a write landing in between.
+        try:
+            content = self.path.read_bytes()
+        except FileNotFoundError:
+            self._content = None
             self._apply_missing()
             return
-        self._apply_payload(json.loads(self.path.read_text(encoding="utf-8")))
-        self._stamp = self._current_stamp()
+        self._apply_payload(json.loads(content.decode("utf-8")))
+        self._content = content
 
     def save(self) -> None:
         """Write the whole file, atomically, and announce it.
@@ -74,22 +79,24 @@ class ConfigStore(QObject):
         sees either the old file or the new one.
         """
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(self._build_payload(), indent=2)
+        # Bytes, not write_text: on Windows that turns "\n" into "\r\n", and
+        # what is remembered here must be exactly what is on disk.
+        content = json.dumps(self._build_payload(), indent=2).encode("utf-8")
         temp = self.path.with_name(f"{self.path.name}.{os.getpid()}.tmp")
         try:
-            temp.write_text(text, encoding="utf-8")
+            temp.write_bytes(content)
             os.replace(temp, self.path)
         except OSError:
             temp.unlink(missing_ok=True)
             raise
-        self._stamp = self._current_stamp()
+        self._content = content
         self.changed.emit()
 
     def reload_if_changed(self) -> bool:
         """Re-read if another process has rewritten the file. Did we reload?
 
-        Cheap enough to call on a timer: a stat, and a parse only when the
-        stamp moved. Callers get `changed` exactly as if the edit had been
+        Cheap enough to call on a timer: a read of a few KB, and a parse
+        only when the bytes differ from the last ones read or written here. Callers get `changed` exactly as if the edit had been
         made here, so every menu and sidebar already knows what to do with it.
 
         Never raises. A file that is unreadable *now* - mid-write by an older
@@ -100,23 +107,27 @@ class ConfigStore(QObject):
         """
         if self._suspended:
             return False
-        stamp = self._current_stamp()
-        if stamp == self._stamp:
-            return False
-        if stamp is None:
+        try:
+            content = self.path.read_bytes()
+        except FileNotFoundError:
             # Deleted out from under us. Keeping what we have is the kinder
             # reading: the file coming back is a reload, and until then the
             # user's presets do not evaporate mid-session.
-            self._stamp = None
+            self._content = None
+            return False
+        except OSError:
+            # Locked or mid-sync: try again next poll.
+            return False
+        if content == self._content:
             return False
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            raw = json.loads(content.decode("utf-8"))
+        except ValueError:
             return False
-        # Stamped only on success, so a failed read is retried rather than
-        # remembered as done.
+        # Remembered only on success, so a failed parse is retried rather
+        # than remembered as done.
         self._apply_payload(raw)
-        self._stamp = stamp
+        self._content = content
         self.changed.emit()
         return True
 
@@ -141,10 +152,3 @@ class ConfigStore(QObject):
             yield
         finally:
             self.resume_reload()
-
-    def _current_stamp(self) -> _Stamp:
-        try:
-            info = self.path.stat()
-        except OSError:
-            return None
-        return (info.st_mtime_ns, info.st_size)

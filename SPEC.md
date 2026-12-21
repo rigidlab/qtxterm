@@ -822,16 +822,22 @@ was invisible to the other until restart - and the next save from the stale
 window wrote its old list over the new one, losing the job silently.
 
 - [x] **Polled once a minute, not watched.** The scheduler's tick already
-      runs every second, so checking on the minute costs a `stat()` and *no
+      runs every second, so checking on the minute costs a small file read and *no
       extra wakeup*. A `QFileSystemWatcher` costs a worker thread, wakes on
       every change in the config directory, and stops watching a file that
       is *replaced* rather than modified - which is exactly what the atomic
       save below does. A minute is also cron's own resolution: there is
       nothing to do with a job noticed sooner than it could first fire.
-- [x] **Stamped, so an unchanged file is never re-parsed.** `(mtime_ns,
-      size)`, compared before reading. Reloading unconditionally would emit
-      `changed` every minute and rebuild every menu, including one the user
-      has open.
+- [x] **Compared, so an unchanged file is never re-parsed.** The bytes last
+      read or written are kept and compared with the file's. Reloading
+      unconditionally would emit `changed` every minute and rebuild every
+      menu, including one the user has open. This was an `(mtime_ns, size)`
+      stamp at first, which missed a same-length edit saved within one tick
+      of the filesystem clock (`0 2 * * *` -> `0 3 * * *`) and made a
+      scheduler test flaky. The files are a few KB read once a minute, so
+      reading them costs nothing the stamp was saving. `save()` writes bytes
+      rather than text so what is remembered is exactly what is on disk -
+      on Windows `write_text` would have turned `\n` into `\r\n`.
 - [x] **Presets are polled too, not just jobs.** A job added elsewhere
       normally arrives with the Macro it names, and a job whose Macro has
       not been re-read fails every single firing with "no Macro named ...
