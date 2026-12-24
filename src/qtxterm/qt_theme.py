@@ -175,20 +175,6 @@ def chrome_stylesheet(ui: UiPalette) -> str:
     selected_bg = _blend(QColor(ui.highlight), window, SELECTED_TAB_TINT).name()
     return f"""
         QMenu {{ border: 1px solid {border}; }}
-        /* Styling QMenuBar::item hands its painting to the style sheet, so
-           the hover and open states have to be restated as well, or the bar
-           stops showing which menu is under the mouse. */
-        QMenuBar::item {{
-            background: transparent;
-            border: 1px solid {border};
-            padding: 2px 8px;
-            margin: 2px 1px;
-        }}
-        QMenuBar::item:selected,
-        QMenuBar::item:pressed {{
-            background: {selected_bg};
-            border-color: {accent.name()};
-        }}
         QTabWidget::pane {{ border: 1px solid {border}; }}
         /* Same reason as menus: on a dark theme a Fusion frame is invisible
            against the dialog, so a list reads as loose text floating in the

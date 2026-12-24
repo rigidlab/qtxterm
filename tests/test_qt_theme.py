@@ -200,27 +200,6 @@ def test_text_inputs_get_a_visible_frame() -> None:
     assert re.search(r"QTextEdit\s*\{[^{}]*border[^{}]*\}", without_comments)
 
 
-def test_menu_bar_items_get_a_frame_and_keep_a_hover_state() -> None:
-    """Styling QMenuBar::item takes over its painting, so the hover/open
-    state must be restated or the bar stops showing which menu is active."""
-    ui = THEMES["VS Code Dark High Contrast"].ui
-    sheet = re.sub(r"/\*.*?\*/", "", chrome_stylesheet(ui), flags=re.DOTALL)
-
-    item = re.search(r"QMenuBar::item\s*\{([^{}]*)\}", sheet)
-    assert item is not None
-    assert chrome_border_color(ui).name() in item.group(1)
-
-    active = re.search(r"QMenuBar::item:pressed\s*\{([^{}]*)\}", sheet)
-    assert active is not None
-    assert "QMenuBar::item:selected" in sheet
-    accent = re.search(r"border-color:\s*(#[0-9a-f]{6})", active.group(1))
-    assert accent is not None
-    assert (
-        contrast_ratio(QColor(accent.group(1)), QColor(ui.window))
-        >= ACTIVE_PANE_CONTRAST
-    )
-
-
 def test_the_stylesheet_has_no_unbalanced_comment() -> None:
     """An unclosed comment silently swallows every rule after it, and Qt
     reports nothing. This happened: a stray `*/` left the text-input borders
