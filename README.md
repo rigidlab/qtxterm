@@ -37,7 +37,7 @@ uv tool install git+https://github.com/rigidlab/qtxterm.git
 qtxterm
 ```
 
-That installs two commands: **`qtxterm`** (console, so it prints where you ran it from) and **`qtxtermw`** (no console window - what a desktop shortcut should point at). On Windows, `scripts/install-shortcut.ps1` creates Desktop and Start Menu shortcuts with the app icon.
+That installs two commands: **`qtxterm`** (console, so it prints where you ran it from) and **`qtxtermw`** (no console window - what a desktop shortcut should point at). On Windows, `scripts/install-shortcut.ps1` creates Desktop and Start Menu shortcuts with the app icon. On Linux, `scripts/install-shortcut.sh` adds qtxterm to the app menu (`--uninstall` removes it). Both scripts need a clone of this repo.
 
 ## Usage
 The full guide is in the app under **Help → Usage**, or read [`src/qtxterm/assets/USAGE.md`](src/qtxterm/assets/USAGE.md).

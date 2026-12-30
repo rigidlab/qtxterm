@@ -43,6 +43,9 @@ def main() -> int:
     args, qt_args = parse_args(sys.argv)
     app = QApplication([sys.argv[0], *qt_args])
     app.setApplicationName("qtxterm")
+    # Linux: matches windows to qtxterm.desktop (scripts/install-shortcut.sh),
+    # which is where the dock gets the icon and grouping. No-op elsewhere.
+    app.setDesktopFileName("qtxterm")
     app.setWindowIcon(app_icon())
 
     try:
