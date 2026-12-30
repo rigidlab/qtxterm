@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import os
 import threading
 
 from ptyprocess import PtyProcessUnicode
 
 from qtxterm.pty_backend.base import PtySession
+
+# What xterm.js emulates. Set even when inherited: started from a desktop
+# launcher there is no TERM at all, and started from another terminal it
+# describes that one (tmux, kitty), not ours.
+_TERMINAL_ENV = {"TERM": "xterm-256color", "COLORTERM": "truecolor"}
 
 
 class PosixPtySession(PtySession):
@@ -23,8 +29,12 @@ class PosixPtySession(PtySession):
         cwd: str | None = None,
         env: dict[str, str] | None = None,
     ) -> None:
+        base_env = os.environ if env is None else env
         self._process = PtyProcessUnicode.spawn(
-            command, cwd=cwd, env=env, dimensions=(rows, cols)
+            command,
+            cwd=cwd,
+            env={**base_env, **_TERMINAL_ENV},
+            dimensions=(rows, cols),
         )
         self._reader_thread = threading.Thread(target=self._read_loop, daemon=True)
         self._reader_thread.start()

@@ -7,6 +7,7 @@ implementation matching the current platform is importable/testable here.
 
 from __future__ import annotations
 
+import os
 import sys
 
 import pytest
@@ -40,6 +41,39 @@ def test_default_shell_windows() -> None:
 def test_default_shell_posix(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SHELL", "/bin/zsh")
     assert default_shell() == "/bin/zsh"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="TERM is a POSIX concern")
+@pytest.mark.parametrize("inherited", [None, "tmux-256color"])
+@pytest.mark.parametrize("explicit_env", [False, True])
+def test_shell_is_told_which_terminal_it_is_in(
+    qtbot,
+    monkeypatch: pytest.MonkeyPatch,
+    inherited: str | None,
+    explicit_env: bool,
+) -> None:
+    """A desktop launcher passes no TERM, and `clear` fails without one."""
+    if inherited is None:
+        monkeypatch.delenv("TERM", raising=False)
+    else:
+        monkeypatch.setenv("TERM", inherited)
+    session = create_pty_session()
+    output_chunks: list[str] = []
+    session.output_ready.connect(output_chunks.append)
+
+    # `read` holds the process open until the output has been seen.
+    session.start(
+        ["/bin/sh", "-c", 'echo "<$TERM|$COLORTERM>"; read _'],
+        cols=80,
+        rows=24,
+        env=dict(os.environ) if explicit_env else None,
+    )
+    qtbot.waitUntil(lambda: ">" in "".join(output_chunks), timeout=5000)
+    assert "<xterm-256color|truecolor>" in "".join(output_chunks)
+
+    session.close()
+    session.output_ready.disconnect()
+    qtbot.wait(100)
 
 
 def test_real_pty_roundtrip(qtbot) -> None:
