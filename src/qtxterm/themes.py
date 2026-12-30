@@ -196,7 +196,9 @@ SOLARIZED_DARK = Theme(
     background="#002b36",
     foreground="#839496",
     cursor="#839496",
-    selection_background="#073642",
+    # Not Solarized's own base02 (#073642): that is so close to the background
+    # that selected text barely looks selected.
+    selection_background="#194c7f",
     black="#073642",
     red="#dc322f",
     green="#859900",
