@@ -229,6 +229,9 @@
     // opaque one of its own, which is what makes a background image
     // visible at all. Set at construction because xterm reads it once.
     allowTransparency: true,
+    // Shift+drag selects while a program has the mouse, except on macOS,
+    // where xterm.js uses Option and only if asked to.
+    macOptionClickForcesSelection: true,
     fontFamily,
     fontSize,
     scrollback,
@@ -240,6 +243,66 @@
   term.loadAddon(searchAddon);
   term.open(document.getElementById("terminal"));
   fitAddon.fit();
+
+  // A program that captures the mouse (Claude Code, vim, htop) is sent mouse
+  // reports, and xterm.js counts each as user input, which clears the
+  // selection. So a Shift+drag selection would vanish on the next pointer
+  // movement, or on the right-click meant to copy it. While there is a
+  // selection, keep those two from xterm.js. A left click still gets through,
+  // and dismisses the selection as usual.
+  let selecting = false;
+  const keepSelection = (event) => {
+    if (term.modes.mouseTrackingMode === "none") return;
+    if (event.type === "mousedown" && event.button === 0) {
+      selecting = isMac ? event.altKey : event.shiftKey;
+    }
+    if (!term.hasSelection()) return;
+    const hovering = event.type === "mousemove" && event.buttons === 0;
+    const rightClick = event.type === "mousedown" && event.button === 2;
+    if (hovering || rightClick) event.stopPropagation();
+  };
+  for (const type of ["mousemove", "mousedown"]) {
+    // Capturing, on the parent: this has to run before xterm's own listeners.
+    document
+      .getElementById("terminal")
+      .addEventListener(type, keepSelection, true);
+  }
+
+  // Being asked for mouse capture clears the selection too, even when it is
+  // already on - and Claude Code asks again on the first input after a pause,
+  // which includes the focus change from opening the context menu. So such a
+  // request waits until the selection is gone.
+  const MOUSE_MODES = [9, 1000, 1002, 1003];
+  let heldMouseMode = null;
+  const releaseMouseMode = () => {
+    if (heldMouseMode === null || selecting || term.hasSelection()) return;
+    const mode = heldMouseMode;
+    heldMouseMode = null;
+    term.write(`\x1b[?${mode}h`);
+  };
+  term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
+    if (params.length !== 1 || !MOUSE_MODES.includes(params[0])) return false;
+    if (term.modes.mouseTrackingMode === "none") return false;
+    if (!selecting && !term.hasSelection()) return false;
+    heldMouseMode = params[0];
+    return true;
+  });
+  term.parser.registerCsiHandler({ prefix: "?", final: "l" }, (params) => {
+    // Capture turned off in the meantime: the held request is out of date.
+    if (params.some((mode) => MOUSE_MODES.includes(mode))) heldMouseMode = null;
+    return false;
+  });
+  term.onSelectionChange(releaseMouseMode);
+  window.addEventListener(
+    "mouseup",
+    () =>
+      // Deferred until xterm's own mouseup handling is done.
+      setTimeout(() => {
+        selecting = false;
+        releaseMouseMode();
+      }),
+    true,
+  );
 
   const findBar = document.getElementById("find-bar");
   const findInput = document.getElementById("find-input");
@@ -449,7 +512,13 @@
       bridge.setCwd(payload);
       return true;
     });
-    term.onSelectionChange(() => bridge.setSelection(term.getSelection()));
+    const reportSelection = () => bridge.setSelection(term.getSelection());
+    term.onSelectionChange(reportSelection);
+    // xterm.js compares a finished selection with the last one it announced,
+    // and does not reset that when input clears it - so selecting the same
+    // text again fires nothing, and Copy would stay greyed out. Deferred
+    // until xterm's own mouseup handling is done.
+    window.addEventListener("mouseup", () => setTimeout(reportSelection), true);
 
     bridge.output.connect((data) => term.write(data));
     bridge.exited.connect((code) => {

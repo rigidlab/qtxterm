@@ -268,6 +268,11 @@ clipboard, which matters most on macOS where the binding is a bare `Cmd+C`.
   clipboard text is handed to the terminal as a paste, not as typing, so
   shells and editors that use bracketed paste treat it correctly.
 
+Programs that use the mouse themselves - Claude Code, `htop`, `vim` with its
+mouse support on - receive a plain drag instead of qtxterm, so **Copy** and
+**Selection** stay greyed out. Hold `Shift` while dragging (`Option` on macOS)
+to select anyway, then right-click as usual.
+
 ## Find in the scrollback
 
 `Ctrl+Shift+F` opens a find bar in the top-right corner of the active
