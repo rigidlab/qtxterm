@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import dataclasses
 
+from PySide6.QtGui import QColor
+
+from qtxterm.qt_theme import contrast_ratio
 from qtxterm.themes import QT_DEFAULT, THEMES, default_theme_name
 
 _EXPECTED_XTERM_KEYS = {
@@ -85,3 +88,18 @@ def test_dark_high_contrast_is_pure_black_on_white() -> None:
     assert theme.background == "#000000"
     assert theme.foreground == "#ffffff"
     assert theme.ui.window == "#000000"
+
+
+def test_solarized_dark_is_readable() -> None:
+    """Every colour used for text clears WCAG AA (4.5:1) on the background.
+
+    `black` is left out: programs use it as a background, not for text.
+    """
+    theme = THEMES["Solarized Dark"]
+    background = QColor(theme.background)
+    colors = theme.to_xterm_dict()
+    for name in ("background", "selectionBackground", "black"):
+        del colors[name]
+    for name, color in colors.items():
+        assert contrast_ratio(QColor(color), background) >= 4.5, name
+    assert contrast_ratio(QColor(theme.foreground), background) >= 7

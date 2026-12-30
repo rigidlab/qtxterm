@@ -532,7 +532,7 @@ way.
 | Qt Default | The original terminal colors, with your platform's native window chrome left untouched |
 | VS Code Dark High Contrast | Pure black ground, saturated ANSI colors - VS Code's `hc-black` |
 | VS Code Light+ | VS Code's default light theme |
-| Solarized Dark | The classic low-contrast dark palette |
+| Solarized Dark | Solarized's dark ground and hues, brightened for contrast |
 | Solarized Light | Solarized on its cream ground |
 
 Everything except **Qt Default** themes the whole window - menus, tabs,
