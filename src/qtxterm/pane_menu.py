@@ -19,8 +19,8 @@ _DIRECTIONS = (
 class PaneMenu(QMenu):
     """Acts on the active pane. Shown in the menu bar and on right-click.
 
-    In the menu bar too because right-clicking a web page shows the page's
-    own menu, and a pane alone in its tab has no name strip to click.
+    In the menu bar too because a web page can replace its right-click menu,
+    and a pane alone in its tab has no name strip to click.
     """
 
     def __init__(

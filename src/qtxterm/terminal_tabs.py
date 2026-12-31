@@ -8,6 +8,7 @@ from PySide6.QtGui import QKeySequence, QPainter, QPalette, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QInputDialog,
+    QMenu,
     QSplitter,
     QTabWidget,
     QToolButton,
@@ -49,6 +50,8 @@ class TerminalTabWidget(QTabWidget):
     # Re-emitted from whichever tab was right-clicked, so listeners wire up
     # once here instead of per-tab.
     context_menu_requested = Signal(QPoint)
+    # A web page was right-clicked: its own menu, to add to and show.
+    page_menu_requested = Signal(QMenu, QPoint)
 
     def __init__(
         self,
@@ -252,13 +255,25 @@ class TerminalTabWidget(QTabWidget):
         widget.title_changed.connect(
             lambda title, w=widget: self._update_tab_tooltip(w, title)
         )
+        widget.page_menu_requested.connect(
+            lambda menu, pos, w=widget: self._on_page_menu(w, menu, pos)
+        )
         self._wire_pane(widget)
         return widget
+
+    def _on_page_menu(self, browser: BrowserWidget, menu: QMenu, pos: QPoint) -> None:
+        # First, since what gets added to the menu acts on the active pane.
+        self.activate_pane(browser)
+        self.page_menu_requested.emit(menu, pos)
 
     def _wire_pane(self, pane: PaneWidget) -> None:
         """What every pane needs, whatever is in it."""
         pane.context_menu_requested.connect(self.context_menu_requested)
         pane.strip_pressed.connect(lambda p=pane: self.activate_pane(p))
+        # Deferred, so the pane is not taken apart inside its own click.
+        pane.close_requested.connect(
+            lambda p=pane: QTimer.singleShot(0, self, lambda: self.close_pane(p))
+        )
         self._pane_drag.watch(pane)
 
     def activate_pane(self, pane: PaneWidget) -> None:
@@ -694,17 +709,16 @@ class TerminalTabWidget(QTabWidget):
             self.close_tab_at(index)
             return
 
+        active = self._focused_panes.get(self.widget(index))
         terminal.shutdown()
         terminal.setParent(None)
         terminal.deleteLater()
 
         remaining = self._panes_in(self.widget(index))
-        self._focused_panes[self.widget(index)] = remaining[0]
         self._collapse_single_child_splitters(index)
-        self._refresh_pane_indicators()
-        # Closing the focused pane leaves the keyboard nowhere. Hand it to
-        # the pane that inherited the space.
-        remaining[0].focus_pane()
+        # Closing the active pane leaves the keyboard nowhere, so hand it to
+        # another. Closing any other must not take it from the one in use.
+        self.activate_pane(active if active in remaining else remaining[0])
         self._schedule_background_refresh()
 
     def _collapse_single_child_splitters(self, index: int) -> None:
@@ -750,7 +764,7 @@ class TerminalTabWidget(QTabWidget):
             for number, pane in enumerate(panes, start=1):
                 pane.set_pane_state(
                     len(panes) > 1,
-                    pane is active,
+                    len(panes) > 1 and pane is active,
                     number,
                     appearance,
                 )

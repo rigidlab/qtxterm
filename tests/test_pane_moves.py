@@ -343,3 +343,40 @@ def test_right_clicking_a_name_asks_for_the_menu(tabs, qtbot) -> None:
 
     assert blocker.args == [browser.mapToGlobal(pos)]
     assert tabs.active_pane() is browser
+
+
+def click(pane, pos: QPoint) -> None:
+    mouse(pane, PRESS, pos)
+    mouse(pane, RELEASE, pos)
+
+
+def test_the_x_closes_that_pane_and_leaves_the_keyboard_alone(tabs, qtbot) -> None:
+    terminal(tabs)
+    browser = tabs.split_active(kind=PANE_BROWSER, url="about:blank")
+    working_in = split(tabs, qtbot)
+    assert tabs.active_pane() is working_in
+
+    click(browser, browser._close_rect().center().toPoint())
+    qtbot.waitUntil(lambda: len(panes(tabs)) == 2, timeout=2000)
+
+    assert browser not in panes(tabs)
+    assert tabs.active_pane() is working_in
+
+
+def test_sliding_off_the_x_does_not_close(tabs, qtbot) -> None:
+    first = terminal(tabs)
+    second = split(tabs, qtbot)
+
+    mouse(second, PRESS, second._close_rect().center().toPoint())
+    mouse(second, RELEASE, second._strip_rect().center().toPoint())
+    qtbot.wait(50)
+
+    assert panes(tabs) == [first, second]
+
+
+def test_there_is_no_x_on_a_pane_alone_in_its_tab(tabs, qtbot) -> None:
+    """The tab has one, and there is no strip to put it in."""
+    only = terminal(tabs)
+    click(only, QPoint(only.width() - 5, only.height() - 5))
+    qtbot.wait(50)
+    assert panes(tabs) == [only]

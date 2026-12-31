@@ -2,13 +2,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QLockFile, QSettings, Qt
+from PySide6.QtCore import QLockFile, QPoint, QSettings, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QApplication,
     QDockWidget,
     QInputDialog,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QStyle,
 )
@@ -215,6 +216,8 @@ class MainWindow(QMainWindow):
         )
         self._tabs.context_menu_requested.connect(self._show_terminal_context_menu)
 
+        self._tabs.page_menu_requested.connect(self._show_page_menu)
+
         self._build_help_menu()
 
         # After all dock/menu wiring so restoring dock visibility triggers
@@ -231,6 +234,12 @@ class MainWindow(QMainWindow):
 
     def _show_terminal_context_menu(self, global_pos) -> None:
         self._terminal_context_menu.exec(global_pos)
+
+    def _show_page_menu(self, menu: QMenu, global_pos: QPoint) -> None:
+        """A web page's own menu, with the Pane menu added to the end."""
+        menu.addSeparator()
+        menu.addMenu(PaneMenu("Pane", self._tabs, menu))
+        menu.popup(global_pos)
 
     def _apply_qt_theme(self) -> None:
         app = QApplication.instance()

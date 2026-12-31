@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QSettings
-from PySide6.QtWidgets import QDockWidget
+from PySide6.QtWidgets import QDockWidget, QMenu
 
 from conftest import FakePtySession
 from qtxterm.cron import CronJob
@@ -374,3 +374,29 @@ def test_the_status_bar_follows_a_rename(qtbot, tmp_path: Path) -> None:
     window.rename_instance("feeds")
 
     assert window._cron_status.text().startswith("Cron (feeds): ")
+
+
+def test_right_clicking_a_web_page_offers_the_pane_menu(qtbot, tmp_path: Path) -> None:
+    """After the page's own entries, and acting on the page clicked."""
+    window = MainWindow(settings=make_settings(tmp_path))
+    qtbot.addWidget(window)
+    window.show()
+    tabs = window._tabs
+    clicked = tabs.new_browser_tab(url="about:blank")
+    other = tabs.split_active(kind="browser", url="about:blank")
+    assert tabs.active_pane() is other
+
+    menu = QMenu(window)
+    menu.addAction("Back")
+    clicked.page_menu_requested.emit(menu, window.mapToGlobal(window.rect().center()))
+
+    assert tabs.active_pane() is clicked
+    assert [a.text() for a in menu.actions() if not a.isSeparator()] == ["Back", "Pane"]
+    pane_menu = menu.actions()[-1].menu()
+    entries = {a.text(): a for a in pane_menu.actions()}
+    for name in ("Split Right", "Split Down", "Terminal Right", "Terminal Down"):
+        assert entries[name].isEnabled()
+    entries["Close"].trigger()
+    menu.close()
+
+    assert tabs._panes_in(tabs.widget(0)) == [other]

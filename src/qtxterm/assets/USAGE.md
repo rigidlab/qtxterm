@@ -82,8 +82,9 @@ a terminal.
 **To mix the two in one tab** - a dev server beside the page it serves - use
 **Pane → Browser Right** or **Browser Down**. From a browser the same two
 entries read **Terminal Right** and **Terminal Down**. Right-clicking a web
-page shows Chromium's own menu, which you want for links and images, so for a
-browser use the menu bar, or right-click the pane's name.
+page shows the usual menu for links and images, with **Pane** at the end of
+it. A few sites replace that menu with their own; right-click the pane's name
+or use the menu bar there.
 
 `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` move the keyboard between panes. They go by
 where panes actually sit on screen, not by the order they were created, so
@@ -136,7 +137,8 @@ terminal it belongs with, say.
 However you move it, a pane keeps its shell, scrollback, page and running
 processes; only where it sits changes.
 
-**Pane → Close** (`Alt+Shift+W`) closes just that terminal; closing the last
+The **×** at the end of a pane's name closes that pane, as does **Pane →
+Close** (`Alt+Shift+W`) for the active one; closing the last
 pane closes the tab. `Ctrl+Shift+W` still closes the whole tab, panes and
 all. `Alt+Shift+W` rather than a `Ctrl` chord, because closing a pane
 sits next to the `Alt+Shift` splits above it.

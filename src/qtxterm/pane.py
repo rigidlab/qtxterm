@@ -70,6 +70,8 @@ class PaneWidget(QWidget):
     # The name strip was pressed, then perhaps dragged. Positions are in the
     # pane's own coordinates, and can be well outside it.
     strip_pressed = Signal()
+    # The x at the end of the name strip was clicked.
+    close_requested = Signal()
     drag_moved = Signal(QPoint)
     drag_finished = Signal(QPoint)
 
@@ -77,6 +79,7 @@ class PaneWidget(QWidget):
         super().__init__(parent)
         self._press_pos: QPoint | None = None
         self._dragging = False
+        self._pressed_close = False
         self._is_active_pane = False
         self._in_split = False
         self._number = 0
@@ -195,6 +198,16 @@ class PaneWidget(QWidget):
         top = self.height() - height if self._label_at_bottom() else 0
         return QRectF(0, top, self.width(), height)
 
+    def _close_rect(self) -> QRectF:
+        """The square at the right end of the strip that closes the pane."""
+        strip = self._strip_rect()
+        return QRectF(
+            strip.right() - strip.height(), strip.top(), strip.height(), strip.height()
+        )
+
+    def _in_close_button(self, pos: QPointF) -> bool:
+        return self._in_split and self._close_rect().contains(pos)
+
     def _label_at_bottom(self) -> bool:
         return self._label_position == PANE_LABEL_BOTTOM
 
@@ -216,6 +229,13 @@ class PaneWidget(QWidget):
         if not self._in_strip(event.position()):
             super().mousePressEvent(event)
             return
+        if event.button() is Qt.MouseButton.LeftButton and self._in_close_button(
+            event.position()
+        ):
+            # Without making it the active pane first: it is about to go, and
+            # the keyboard should stay where it is.
+            self._pressed_close = True
+            return
         self.strip_pressed.emit()
         if event.button() is Qt.MouseButton.LeftButton:
             self._press_pos = event.position().toPoint()
@@ -234,6 +254,12 @@ class PaneWidget(QWidget):
         self.drag_moved.emit(pos)
 
     def mouseReleaseEvent(self, event) -> None:
+        if self._pressed_close and event.button() is Qt.MouseButton.LeftButton:
+            self._pressed_close = False
+            # Like any button, sliding off it before letting go backs out.
+            if self._in_close_button(event.position()):
+                self.close_requested.emit()
+            return
         if event.button() is not Qt.MouseButton.LeftButton or self._press_pos is None:
             super().mouseReleaseEvent(event)
             return
@@ -257,14 +283,19 @@ class PaneWidget(QWidget):
         # By hand rather than setToolTip(), which would show it over the
         # pane's content too.
         if event.type() == QEvent.Type.ToolTip and self._in_strip(QPointF(event.pos())):
+            closes = self._in_close_button(QPointF(event.pos()))
             QToolTip.showText(
-                event.globalPos(), "Drag to move, double-click to rename", self
+                event.globalPos(),
+                "Close pane" if closes else "Drag to move, double-click to rename",
+                self,
             )
             return True
         return super().event(event)
 
     def mouseDoubleClickEvent(self, event) -> None:
         """Double-clicking the name renames the pane, like a tab."""
+        if self._in_close_button(event.position()):
+            return
         if self._in_strip(event.position()):
             self.prompt_rename()
             return
@@ -317,9 +348,23 @@ class PaneWidget(QWidget):
         )
         painter.drawLine(QPointF(frame.left(), rule_y), QPointF(frame.right(), rule_y))
 
+        close = self._close_rect()
+        arm = close.height() / 6
+        middle = close.center()
+        pen.setColor(
+            colour
+            if self._is_active_pane
+            else palette.color(QPalette.ColorRole.WindowText)
+        )
+        painter.setPen(pen)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        for slope in (1, -1):
+            offset = QPointF(arm, arm * slope)
+            painter.drawLine(middle - offset, middle + offset)
+
         font = self._label_font()
         metrics = QFontMetrics(font)
-        room = self.width() - 2 * PANE_LABEL_INDENT
+        room = close.left() - 2 * PANE_LABEL_INDENT
         if room <= 0:
             return
         text = metrics.elidedText(self.pane_label, Qt.TextElideMode.ElideRight, room)

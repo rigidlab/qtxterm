@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import QTimer, QUrl, Signal
+from PySide6.QtCore import QPoint, Qt, QTimer, QUrl, Signal
 from PySide6.QtWebEngineCore import QWebEngineLoadingInfo
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
+    QMenu,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -74,12 +75,17 @@ class BrowserWidget(PaneWidget):
 
     title_changed = Signal(str)
     host_changed = Signal(str)
+    # The page was right-clicked: Chromium's menu for whatever is under the
+    # pointer, and where to show it.
+    page_menu_requested = Signal(QMenu, QPoint)
 
     def __init__(self, url: str | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
 
         self._host = ""
         self._view = QWebEngineView(self)
+        self._view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._view.customContextMenuRequested.connect(self._on_page_right_click)
         self._address = QLineEdit(self)
         self._address.setPlaceholderText("Enter a URL or search…")
         self._address.returnPressed.connect(self._navigate)
@@ -158,6 +164,11 @@ class BrowserWidget(PaneWidget):
         target = normalize_url(text)
         if target:
             self._view.load(QUrl(target))
+
+    def _on_page_right_click(self, pos: QPoint) -> None:
+        menu = self._view.createStandardContextMenu()
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self.page_menu_requested.emit(menu, self._view.mapToGlobal(pos))
 
     def _navigate(self) -> None:
         self.load(self._address.text())
