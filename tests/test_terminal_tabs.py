@@ -1116,9 +1116,9 @@ def test_split_is_bound_to_the_chord_the_keyboard_actually_sends(
 ) -> None:
     """The reported bug: neither split shortcut fired from a real keyboard.
 
-    Qt matches "Alt+Shift+=" against Key_Equal, but holding Shift and pressing
-    that key sends Key_Plus - and "Alt+Shift+-" arrives as Key_Underscore. Both
-    spellings have to be registered or the documented chord does nothing.
+    Qt matches "Alt+Shift+-" against Key_Minus, but holding Shift and pressing
+    that key can send Key_Underscore, and likewise for the bar. Both spellings
+    have to be registered or the documented chord does nothing.
     """
     # Pinned to the Windows/Linux table, because that is what the test is
     # about: the punctuation chords only exist there. macOS splits on Cmd+D,
@@ -1127,22 +1127,7 @@ def test_split_is_bound_to_the_chord_the_keyboard_actually_sends(
     monkeypatch.setattr(shortcuts, "IS_MAC", False)
     tabs = make_tabs(qtbot)
 
-    for sequence in (
-        # Alt+Shift fails one way: Qt matches "Alt+Shift+=" against Key_Equal,
-        # but Shift plus that key sends Key_Plus.
-        "Alt+Shift+=",
-        "Alt+Shift++",
-        "Alt+Shift+-",
-        "Alt+Shift+_",
-        # Ctrl+Shift fails the opposite way: with Ctrl held the character is a
-        # control code (Ctrl+_ is 0x1f), so Qt cannot derive "_" from the
-        # layout and reports the base key - Key_Minus, or Key_Backslash for
-        # the bar.
-        "Ctrl+Shift+|",
-        "Ctrl+Shift+\\",
-        "Ctrl+Shift+_",
-        "Ctrl+Shift+-",
-    ):
+    for sequence in ("Alt+Shift+|", "Alt+Shift+\\", "Alt+Shift+-", "Alt+Shift+_"):
         assert _shortcut_for(tabs, sequence) is not None, sequence
 
 

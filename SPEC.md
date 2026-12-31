@@ -409,8 +409,8 @@ status` to the wrong terminal with no error. Everything else about splitting
       styled - a `QWebEngineView`'s native surface ignores a stylesheet border
       on its parent. Shown only when a tab has more than one pane; the name
       strip is on every pane, so a lone one has its x, rename and drag too.
-- [x] Right-click Split Right / Split Down / Close Pane, plus `Alt+Shift+=`,
-      `Alt+Shift+-`, `Alt+Shift+W`. Alt+Shift follows Windows Terminal:
+- [x] Right-click Split Right / Split Down / Close Pane, plus `Alt+Shift+|`
+      (first `Alt+Shift+=`), `Alt+Shift+-`, `Alt+Shift+W`. Alt+Shift follows Windows Terminal:
       shells and TUIs rarely bind those, unlike Ctrl+Shift.
 - [x] Three Qt traps found by measuring geometry, each of which silently
       produced a zero-width pane rather than an error:
@@ -1087,7 +1087,7 @@ as a fallback, which is what prompted the question this settles: **is binding
 several chords to one action good practice?** The distinction that matters:
 
 - A **compatibility hedge** is two spellings of one physical gesture where
-  only one can ever fire - Alt+Shift+= and Alt+Shift++ are the same keypress.
+  only one can ever fire - Alt+Shift+- and Alt+Shift+_ are the same keypress.
   Free: no keyspace consumed, nothing shadowed, nothing extra to learn.
 - A **true alias** is two different gestures for one action - Ctrl+= and
   Ctrl++, or Ctrl+Shift+C and Ctrl+Insert. Each costs a chord permanently, and

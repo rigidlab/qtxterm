@@ -94,19 +94,9 @@ def test_windows_split_covers_both_spellings_of_each_chord(on_windows) -> None:
     right = shortcuts.sequences_for(shortcuts.SPLIT_RIGHT)
     down = shortcuts.sequences_for(shortcuts.SPLIT_DOWN)
 
-    assert {"Alt+Shift+=", "Alt+Shift++"} <= set(right)
-    assert {"Ctrl+Shift+|", "Ctrl+Shift+\\"} <= set(right)
-    assert {"Alt+Shift+-", "Alt+Shift+_"} <= set(down)
-    assert {"Ctrl+Shift+_", "Ctrl+Shift+-"} <= set(down)
-
-
-def test_zoom_out_does_not_collide_with_split_down(on_windows) -> None:
-    """Ctrl+Shift+- is split-down. Adding it to zoom-out as well - which
-    looks harmless, since Ctrl+- and Ctrl+Shift+- feel like one gesture -
-    would make Qt fire neither."""
-    assert set(shortcuts.sequences_for(shortcuts.ZOOM_OUT)).isdisjoint(
-        shortcuts.sequences_for(shortcuts.SPLIT_DOWN)
-    )
+    # One keypress each, and no second gesture for either.
+    assert set(right) == {"Alt+Shift+|", "Alt+Shift+\\"}
+    assert set(down) == {"Alt+Shift+-", "Alt+Shift+_"}
 
 
 def test_the_last_tab_slot_means_the_last_tab(monkeypatch) -> None:

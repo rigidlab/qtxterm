@@ -29,14 +29,14 @@ The traps that make this more than a table:
   unbound so it reaches the shell.
 - Punctuation chords arrive as different Qt keys depending on the modifier
   held, so several actions list the same chord twice under both spellings.
-  See SPLIT_RIGHT/SPLIT_DOWN and the comment on ZOOM_OUT.
+  See SPLIT_RIGHT/SPLIT_DOWN.
 
 Some actions list more than one sequence, and the reason differs between
 them. The distinction is worth keeping straight, because it decides whether
 a second entry is dead weight:
 
 - A **compatibility hedge** is two spellings of *one* physical gesture, where
-  only ever one of them can fire - "Alt+Shift+=" and "Alt+Shift++" are the
+  only ever one of them can fire - "Alt+Shift+-" and "Alt+Shift+_" are the
   same keypress, and which one Qt reports depends on the layout. Removing
   either risks the chord doing nothing at all on some machine.
 - An **alternative** is two genuinely different gestures deliberately mapped
@@ -109,24 +109,14 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     # Firefox, VS Code and Windows Terminal. Zoom out needs no counterpart -
     # nobody reaches for Shift to press minus.
     ZOOM_IN: (["Ctrl+=", "Ctrl++"], ["Ctrl+=", "Ctrl++"]),
-    # Deliberately *not* Ctrl+Shift+- as well: that is the same chord as
-    # SPLIT_DOWN, and binding one sequence to two actions makes whichever
-    # shortcut was registered second silently dead.
     ZOOM_OUT: (["Ctrl+-"], ["Ctrl+-"]),
     ZOOM_RESET: (["Ctrl+0"], ["Ctrl+0"]),
-    # Four spellings on Windows/Linux, for two different reasons. Alt+Shift+=
-    # is matched against Key_Equal by Qt while the keyboard sends Key_Plus;
-    # and with Ctrl held the character is a control code, so Qt cannot derive
-    # "|" from the layout and reports the base key, Key_Backslash. macOS gets
-    # iTerm2's Cmd+D / Cmd+Shift+D, which every Mac terminal user knows.
-    SPLIT_RIGHT: (
-        ["Alt+Shift+=", "Alt+Shift++", "Ctrl+Shift+|", "Ctrl+Shift+\\"],
-        ["Ctrl+D"],
-    ),
-    SPLIT_DOWN: (
-        ["Alt+Shift+-", "Alt+Shift+_", "Ctrl+Shift+_", "Ctrl+Shift+-"],
-        ["Ctrl+Shift+D"],
-    ),
+    # The character is the divider you get. Two spellings of one keypress
+    # each: Qt may report the character typed or the key's base character.
+    # macOS gets iTerm2's Cmd+D / Cmd+Shift+D, which every Mac terminal user
+    # knows.
+    SPLIT_RIGHT: (["Alt+Shift+|", "Alt+Shift+\\"], ["Ctrl+D"]),
+    SPLIT_DOWN: (["Alt+Shift+-", "Alt+Shift+_"], ["Ctrl+Shift+D"]),
     CLOSE_PANE: (["Alt+Shift+W"], ["Ctrl+Shift+W"]),
     # Alt+Arrow on Windows/Linux; macOS needs Cmd+Opt+Arrow, because plain
     # Option+Arrow is word-wise cursor movement in every Mac shell.

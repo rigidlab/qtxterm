@@ -58,13 +58,11 @@ button isn't available there - Qt only draws it alongside existing tabs.
 
 A tab can hold several panes side by side. Pick **Split Right** or **Split
 Down** from the **Pane** menu - in the menu bar, or on right-clicking a
-terminal or any pane's name - or use a keyboard chord. There are two pairs
-and either works:
+terminal or any pane's name - or use the keyboard, where the character is the
+divider you get (on macOS, `Cmd+D` and `Cmd+Shift+D`):
 
-- `Ctrl+Shift+|` splits **right** - a vertical bar for a vertical divider
-- `Ctrl+Shift+_` splits **down** - an underscore for a horizontal one
-- `Alt+Shift++` splits right, `Alt+Shift+-` splits down, matching Windows
-  Terminal
+- `Alt+Shift+|` splits **right** - a vertical bar for a vertical divider
+- `Alt+Shift+-` splits **down** - a dash for a horizontal one
 
 Everything that rearranges panes lives in that one menu.
 Splits nest, so you can build columns of rows. Drag the divider to resize.
@@ -177,7 +175,7 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Bigger text | `Ctrl+=` or `Ctrl+Shift+=` | `Cmd+=` or `Cmd+Shift+=` |
 | Smaller text | `Ctrl+-` | `Cmd+-` |
 | Default text size | `Ctrl+0` | `Cmd+0` |
-| Split right | `Alt+Shift++` | `Cmd+D` |
+| Split right | `Alt+Shift` and the vertical bar key | `Cmd+D` |
 | Split down | `Alt+Shift+-` | `Cmd+Shift+D` |
 | Close pane | `Alt+Shift+W` | `Cmd+Shift+W` |
 | Move between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` | `Cmd+Opt+←` and friends |
@@ -199,10 +197,6 @@ The **Pane** menu shows the keys beside each entry.
 Where two chords are listed they both work on purpose. `Alt+1` is GNOME
 Terminal's and `Ctrl+Alt+1` is Windows Terminal's, and people arrive with
 one or the other already in their fingers.
-
-On Windows and Linux the splits have a second pair, `Ctrl+Shift+|` for right
-and `Ctrl+Shift+_` for down, which read as what they do - a vertical bar for
-a vertical divider, an underscore for a horizontal one.
 
 Two macOS choices are worth calling out. Next tab is a physical `Ctrl+Tab`
 there, not `Cmd+Tab`, which belongs to the OS application switcher. And

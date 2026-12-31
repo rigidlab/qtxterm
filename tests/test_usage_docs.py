@@ -91,8 +91,8 @@ def test_the_guide_uses_plain_dashes(source) -> None:
 
 def test_the_split_chords_survive_rendering(rendered) -> None:
     """The pipe is the one character this document cannot put in a table."""
-    assert "Ctrl+Shift+|" in rendered
-    assert "Ctrl+Shift+_" in rendered
+    assert "Alt+Shift+|" in rendered
+    assert "Alt+Shift+-" in rendered
 
 
 def test_the_guide_lists_a_config_path_for_every_supported_platform(source) -> None:
