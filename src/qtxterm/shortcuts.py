@@ -134,24 +134,26 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     MOVE_PANE_NEW_TAB: (["Alt+Shift+T"], ["Ctrl+Alt+Shift+T"]),
 }
 
-# How many tabs are reachable by number. The ninth means "the last tab",
-# following browsers and Windows Terminal, so it stays useful past nine tabs.
-TAB_SLOTS = 9
-LAST_TAB_SLOT = TAB_SLOTS
+# The tabs reachable by number, counted from 0 to match the "0:bash" on each
+# tab. 9 means "the last tab", following browsers and Windows Terminal, so it
+# stays useful however many tabs there are.
+TAB_SLOTS = range(10)
+LAST_TAB_SLOT = TAB_SLOTS[-1]
 
 
 def tab_slot_action(slot: int) -> str:
     return f"tab_{slot}"
 
 
-for _slot in range(1, TAB_SLOTS + 1):
+for _slot in TAB_SLOTS:
     _TABLE[tab_slot_action(_slot)] = (
         # Alternatives, deliberately: Alt+N is GNOME Terminal's and
         # Ctrl+Alt+N is Windows Terminal's, and people arrive here with one
         # or the other already in their fingers. Neither collides with a
         # shell binding, so supporting both costs nothing.
         [f"Alt+{_slot}", f"Ctrl+Alt+{_slot}"],
-        [f"Ctrl+{_slot}"],
+        # Cmd+0 is already ZOOM_RESET, as in every Mac app.
+        [f"Ctrl+{_slot}" if _slot else "Ctrl+Alt+0"],
     )
 
 
@@ -219,7 +221,7 @@ ACTION_LABELS = {
     MOVE_PANE_NEW_TAB: "Move pane to a new tab",
 }
 
-for _slot in range(1, TAB_SLOTS + 1):
+for _slot in TAB_SLOTS:
     ACTION_LABELS[tab_slot_action(_slot)] = (
         "Go to the last tab" if _slot == LAST_TAB_SLOT else f"Go to tab {_slot}"
     )

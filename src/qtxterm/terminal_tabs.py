@@ -198,7 +198,7 @@ class TerminalTabWidget(QTabWidget):
             shortcuts.MOVE_PANE_NEW_TAB,
             lambda: self.move_pane_to_new_tab(self.active_pane()),
         )
-        for slot in range(1, shortcuts.TAB_SLOTS + 1):
+        for slot in shortcuts.TAB_SLOTS:
             register(
                 shortcuts.tab_slot_action(slot),
                 lambda checked=False, s=slot: self.activate_tab_slot(s),
@@ -1095,15 +1095,15 @@ class TerminalTabWidget(QTabWidget):
         return DEFAULT_FONT_SIZE
 
     def activate_tab_slot(self, slot: int) -> bool:
-        """Switch to the tab in position `slot`, counting from 1.
+        """Switch to the tab labelled `slot`, counting from 0 as the labels do.
 
-        The last slot means the *last* tab rather than the ninth, following
+        The last slot means the *last* tab whatever its number, following
         browsers and Windows Terminal, so it keeps working once there are
         more tabs than slots.
         """
         if self.count() == 0:
             return False
-        index = self.count() - 1 if slot >= shortcuts.LAST_TAB_SLOT else slot - 1
+        index = self.count() - 1 if slot >= shortcuts.LAST_TAB_SLOT else slot
         if not 0 <= index < self.count():
             return False
         self.setCurrentIndex(index)

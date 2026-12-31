@@ -1275,15 +1275,16 @@ def test_zoom_is_a_no_op_without_an_appearance_store(qtbot) -> None:
     assert tabs.reset_font_zoom() is None
 
 
-def test_tab_slots_select_by_position(qtbot) -> None:
+def test_tab_slots_go_to_the_tab_with_that_number(qtbot) -> None:
     tabs = make_tabs(qtbot)
     for _ in range(4):
         tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
 
-    assert tabs.activate_tab_slot(1) is True
-    assert tabs.currentIndex() == 0
-    assert tabs.activate_tab_slot(3) is True
-    assert tabs.currentIndex() == 2
+    for number in range(4):
+        action = shortcuts.tab_slot_action(number)
+        chord = shortcuts.sequences_for(action)[0]
+        _shortcut_for(tabs, chord).activated.emit()
+        assert tabs.tabText(tabs.currentIndex()) == f"{number}:bash"
 
 
 def test_the_last_slot_means_the_last_tab_not_the_ninth(qtbot) -> None:
@@ -1310,7 +1311,7 @@ def test_a_slot_past_the_last_tab_does_nothing(qtbot) -> None:
 def test_tab_slots_do_nothing_with_no_tabs_open(qtbot) -> None:
     tabs = make_tabs(qtbot)
 
-    assert tabs.activate_tab_slot(1) is False
+    assert tabs.activate_tab_slot(0) is False
 
 
 def test_every_shortcut_action_is_registered_on_the_widget(qtbot) -> None:

@@ -112,7 +112,7 @@ def test_zoom_out_does_not_collide_with_split_down(on_windows) -> None:
 def test_the_last_tab_slot_means_the_last_tab(monkeypatch) -> None:
     """Following browsers and Windows Terminal, so the binding keeps working
     once there are more tabs than slots."""
-    assert shortcuts.LAST_TAB_SLOT == shortcuts.TAB_SLOTS
+    assert shortcuts.LAST_TAB_SLOT == max(shortcuts.TAB_SLOTS)
     assert shortcuts.tab_slot_action(3) in shortcuts.all_actions()
 
 

@@ -15,7 +15,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | New browser tab | **File → New Browser** |
 | Close tab | `Ctrl+Shift+W`, or the `x` on the tab |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
-| Go to tab 1-8, or the last | `Alt+1` ... `Alt+9`, or `Ctrl+Alt+1` ... |
+| Go to tab 0-8, or the last | `Alt+0` ... `Alt+9`, or `Ctrl+Alt+0` ... |
 | Rename a tab | Double-click the tab |
 | Find in the scrollback | `Ctrl+Shift+F` |
 | Copy / paste | `Ctrl+Shift+C` / `Ctrl+Shift+V` |
@@ -168,7 +168,7 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Close tab | `Ctrl+Shift+W` | `Cmd+W` |
 | Next tab | `Ctrl+Tab` | `Ctrl+Tab` or `Cmd+Shift+]` |
 | Previous tab | `Ctrl+Shift+Tab` | `Ctrl+Shift+Tab` or `Cmd+Shift+[` |
-| Go to tab 1-8, or the last with 9 | `Alt+1`..`Alt+9` or `Ctrl+Alt+1`..`9` | `Cmd+1`..`Cmd+9` |
+| Go to tab 0-8, or the last with 9 | `Alt+0`..`Alt+9` or `Ctrl+Alt+0`..`9` | `Cmd+Opt+0`, `Cmd+1`..`Cmd+9` |
 
 Where two chords are listed they both work on purpose. `Alt+1` is GNOME
 Terminal's and `Ctrl+Alt+1` is Windows Terminal's, and people arrive with
