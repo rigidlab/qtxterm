@@ -40,6 +40,7 @@ DOCUMENTED_ACTIONS = [
     shortcuts.MINIMIZE_PANE,
     shortcuts.RESTORE_PANE,
     shortcuts.ARRANGE_PANES,
+    shortcuts.ADD_PANE,
 ]
 
 

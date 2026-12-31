@@ -41,6 +41,8 @@ class PaneMenu(QMenu):
             self._with_keys.append((action, text, shortcut))
             return action
 
+        self._add_action = add("New Pane in Layout", shortcuts.ADD_PANE)
+        self._add_action.triggered.connect(lambda: tabs.add_pane())
         self._split_actions = []
         for text, orientation, shortcut in (
             ("Split Right", right, shortcuts.SPLIT_RIGHT),
@@ -113,7 +115,7 @@ class PaneMenu(QMenu):
 
         for action, text, shortcut in self._with_keys:
             action.setText(tabs.menu_text(text, shortcut))
-        for action in (*self._split_actions, self._close_action):
+        for action in (self._add_action, *self._split_actions, self._close_action):
             action.setEnabled(has_pane)
         kind = "Terminal" if self._other_kind() == PANE_TERMINAL else "Browser"
         for side, action in self._other_kind_actions:

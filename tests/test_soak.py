@@ -246,6 +246,9 @@ class SoakSession:
         self.tabs.move_active_pane(-1, 0)
         for _ in range(3):
             self.tabs.arrange_panes()
+        added = self.tabs.add_pane()
+        pump(self.app, 0.05)
+        self.tabs.close_pane(added)
         self.tabs.toggle_maximized()
         self.tabs.minimize_pane()
         pump(self.app, 0.05)

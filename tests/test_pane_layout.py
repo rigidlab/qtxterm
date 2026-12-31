@@ -532,6 +532,86 @@ def test_one_pane_cannot_be_arranged(tabs, qtbot) -> None:
     assert tabs._layout_button.isEnabled()
 
 
+# -- a new pane in the layout ------------------------------------------------
+
+
+def add(tabs, qtbot, name: str):
+    pane = tabs.add_pane(shell="/bin/bash", pty_session=FakePtySession())
+    pane.rename(name)
+    qtbot.wait(20)
+    return pane
+
+
+def test_adding_without_a_layout_makes_a_spiral(tabs, qtbot) -> None:
+    assert tabs.add_pane() is None
+    tab(tabs, "a")
+    for name in "bcde":
+        assert add(tabs, qtbot, name) is tabs.active_pane()
+    added = rects(tabs)
+    assert len(added) == 5
+    assert_fills_the_tab(tabs)
+
+    tabs.arrange_panes(tiling.SPIRAL)
+    qtbot.wait(20)
+    assert near(added, rects(tabs)), (added, rects(tabs))
+
+
+@pytest.mark.parametrize("layout", [tiling.COLUMNS, tiling.ROWS, tiling.GRID])
+def test_adding_keeps_the_layout_and_the_order(tabs, qtbot, nested, layout) -> None:
+    tabs.arrange_panes(layout)
+    tabs.activate_pane(nested[0])  # Last all the same, not beside this one.
+    add(tabs, qtbot, "e")
+
+    shown = rects(tabs)
+    assert list(shown) == ["a", "b", "c", "d", "e"]
+    tabs.arrange_panes(layout)
+    qtbot.wait(20)
+    assert near(shown, rects(tabs))
+
+
+def test_adding_to_main_and_stack_joins_the_stack(tabs, qtbot, nested) -> None:
+    tabs.activate_pane(nested[2])
+    tabs.arrange_panes(tiling.MAIN)
+    add(tabs, qtbot, "e")
+    add(tabs, qtbot, "f")
+
+    shown = rects(tabs)
+    assert list(shown) == ["c", "a", "b", "d", "e", "f"]
+    assert shown["c"][2] == pytest.approx(500, abs=8)
+    assert_fills_the_tab(tabs)
+
+
+@pytest.mark.parametrize("state", ["minimized", "maximized"])
+def test_adding_beside_hidden_panes(tabs, qtbot, nested, state) -> None:
+    tabs.arrange_panes(tiling.COLUMNS)
+    b = nested[1]
+    if state == "minimized":
+        tabs.minimize_pane(b)
+    else:
+        tabs.toggle_maximized(b)
+    add(tabs, qtbot, "e")
+
+    hidden = {"b"} if state == "minimized" else set()
+    assert set(rects(tabs)) == {"a", "b", "c", "d", "e"} - hidden
+    assert b.is_minimized is (state == "minimized")
+    widths = [rect[2] for rect in rects(tabs).values()]
+    assert max(widths) - min(widths) <= 4
+
+
+def test_adding_beside_a_browser_opens_a_terminal(tabs, qtbot) -> None:
+    tabs.new_browser_tab("about:blank")
+    pane = add(tabs, qtbot, "a")
+    assert isinstance(pane, terminal_widget.TerminalWidget)
+
+
+@pytest.mark.parametrize("key", [Qt.Key.Key_Return, Qt.Key.Key_Enter])
+def test_both_enter_keys_add_a_pane(tabs, qtbot, key) -> None:
+    tab(tabs, "a")
+    held = Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier
+    qtbot.keyClick(tabs.window().windowHandle(), key, held)
+    assert len(tabs.panes_in_current_tab()) == 2
+
+
 # -- keys and menu ----------------------------------------------------------
 
 

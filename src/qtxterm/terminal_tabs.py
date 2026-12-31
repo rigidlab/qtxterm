@@ -228,6 +228,7 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.MINIMIZE_PANE, lambda: self.minimize_pane())
         register(shortcuts.RESTORE_PANE, lambda: self.restore_pane())
         register(shortcuts.ARRANGE_PANES, lambda: self.arrange_panes())
+        register(shortcuts.ADD_PANE, lambda: self.add_pane())
         register(shortcuts.MOVE_PANE_NEXT_TAB, lambda: self.move_active_pane_by_tab(1))
         register(shortcuts.MOVE_PANE_PREV_TAB, lambda: self.move_active_pane_by_tab(-1))
         register(
@@ -946,9 +947,7 @@ class TerminalTabWidget(QTabWidget):
         """
         if not self.can_arrange():
             return False
-        self._pane_drag.cancel()
-        index, old_root = self.currentIndex(), self.currentWidget()
-        self._put_back_maximized(old_root)
+        old_root = self.currentWidget()
         active = self.active_pane()
         panes = [p for p in self._panes_in(old_root) if not p.is_minimized]
         if layout is None:
@@ -957,6 +956,39 @@ class TerminalTabWidget(QTabWidget):
             panes = [active, *(p for p in panes if p is not active)]
         elif layout == tiling.SPIRAL:
             panes = self._along_spiral(old_root)
+        self._tile(layout, panes)
+        return True
+
+    def add_pane(
+        self,
+        shell: str | list[str] | None = None,
+        pty_session: PtySession | None = None,
+    ) -> PaneWidget | None:
+        """Open a terminal as the last pane of the tab's layout.
+
+        That is the layout last picked for the tab, or a spiral. Everything
+        in view is laid out again, the others keeping their order.
+        """
+        if self.active_pane() is None:
+            return None
+        root = self.currentWidget()
+        layout = root.property(_LAYOUT) or tiling.SPIRAL
+        if layout == tiling.SPIRAL:
+            panes = self._along_spiral(root)
+        else:
+            panes = [p for p in self._panes_in(root) if not p.is_minimized]
+        pane = self.split_active(
+            shell=shell, pty_session=pty_session, kind=PANE_TERMINAL
+        )
+        self._tile(layout, [*panes, pane])
+        return pane
+
+    def _tile(self, layout: str, panes: list[PaneWidget]) -> None:
+        """Rebuild the current tab with `panes`, all those not minimized."""
+        self._pane_drag.cancel()
+        index, old_root = self.currentIndex(), self.currentWidget()
+        self._put_back_maximized(old_root)
+        active = self.active_pane()
         minimized = self.minimized_panes()
 
         splitters: list[PaneSplitter] = []
@@ -989,7 +1021,6 @@ class TerminalTabWidget(QTabWidget):
             QTimer.singleShot(0, splitter, lambda s=splitter: self._even_out(s))
         self.activate_pane(active)
         self._schedule_background_refresh()
-        return True
 
     def _along_spiral(self, node: QWidget, turn: int = 0) -> list[PaneWidget]:
         """A tab's panes in the order a spiral would have put them there.

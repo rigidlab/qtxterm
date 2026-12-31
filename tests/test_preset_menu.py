@@ -357,6 +357,7 @@ def test_pane_submenu_holds_every_pane_action(qtbot, tmp_path: Path):
     texts = [a.text().split("\t")[0] for a in pane.actions() if not a.isSeparator()]
 
     assert texts == [
+        "New Pane in Layout",
         "Split Right",
         "Split Down",
         "Browser Right",

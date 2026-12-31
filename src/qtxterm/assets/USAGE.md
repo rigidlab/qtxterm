@@ -29,6 +29,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Maximize a pane, or put it back | `Alt+Shift+M`, or the □ on its name |
 | Minimize a pane | `Alt+Shift+N`, or the – on its name |
 | Restore a minimized pane | Click it under the tab, or `Alt+Shift+R` for the last one |
+| Add a pane to the layout | `Alt+Shift+Enter` |
 | Arrange the panes | The button beside `+`, or `Alt+Shift+L` for the next layout |
 | Name a pane | Double-click its name, or right-click → **Pane → Rename...** |
 
@@ -172,6 +173,10 @@ The button beside `+` lays out the panes of the tab for you:
 It happens once. After that you can split, drag and resize as usual, or pick a
 layout again. `Alt+Shift+L` steps through them. Minimized panes stay minimized.
 
+`Alt+Shift+Enter` opens a new terminal as the last pane of the layout, and lays
+the panes out again to make room. It uses the layout last picked for the tab,
+or Spiral if there is none. Dividers you dragged go back to the layout's sizes.
+
 The **×** at the end of a pane's name closes that pane, as does **Pane →
 Close** (`Alt+Shift+W`) for the active one; closing the last
 pane closes the tab. `Ctrl+Shift+W` still closes the whole tab, panes and
@@ -217,6 +222,7 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Maximize the pane, or put it back | `Alt+Shift+M` | `Cmd+Opt+Shift+M` |
 | Minimize the pane | `Alt+Shift+N` | `Cmd+Opt+Shift+N` |
 | Restore the last minimized pane | `Alt+Shift+R` | `Cmd+Opt+Shift+R` |
+| New pane in the layout | `Alt+Shift+Enter` | `Cmd+Opt+Shift+Enter` |
 | Arrange the panes in the next layout | `Alt+Shift+L` | `Cmd+Opt+Shift+L` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
 

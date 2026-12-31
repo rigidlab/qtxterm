@@ -87,6 +87,7 @@ MAXIMIZE_PANE = "maximize_pane"
 MINIMIZE_PANE = "minimize_pane"
 RESTORE_PANE = "restore_pane"
 ARRANGE_PANES = "arrange_panes"
+ADD_PANE = "add_pane"
 
 # action -> (Windows/Linux, macOS). Both are lists because one action often
 # needs several spellings to be reachable at all.
@@ -136,6 +137,11 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     MINIMIZE_PANE: (["Alt+Shift+N"], ["Ctrl+Alt+Shift+N"]),
     RESTORE_PANE: (["Alt+Shift+R"], ["Ctrl+Alt+Shift+R"]),
     ARRANGE_PANES: (["Alt+Shift+L"], ["Ctrl+Alt+Shift+L"]),
+    # Qt calls the main key Return, and only the keypad's Enter.
+    ADD_PANE: (
+        ["Alt+Shift+Enter", "Alt+Shift+Return"],
+        ["Ctrl+Alt+Shift+Enter", "Ctrl+Alt+Shift+Return"],
+    ),
 }
 
 # The tabs reachable by number, counted from 0 to match the "0:bash" on each
@@ -241,6 +247,7 @@ ACTION_LABELS = {
     MINIMIZE_PANE: "Minimize pane",
     RESTORE_PANE: "Restore the last minimized pane",
     ARRANGE_PANES: "Arrange panes in the next layout",
+    ADD_PANE: "New pane in the layout",
 }
 
 for _slot in TAB_SLOTS:
