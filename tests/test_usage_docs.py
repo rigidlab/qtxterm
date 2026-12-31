@@ -34,6 +34,7 @@ DOCUMENTED_ACTIONS = [
     shortcuts.CLOSE_PANE,
     shortcuts.MOVE_PANE_NEXT_TAB,
     shortcuts.MOVE_PANE_PREV_TAB,
+    shortcuts.MOVE_PANE_NEW_TAB,
 ]
 
 

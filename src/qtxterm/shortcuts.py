@@ -77,6 +77,7 @@ MOVE_PANE_UP = "move_pane_up"
 MOVE_PANE_DOWN = "move_pane_down"
 MOVE_PANE_NEXT_TAB = "move_pane_next_tab"
 MOVE_PANE_PREV_TAB = "move_pane_prev_tab"
+MOVE_PANE_NEW_TAB = "move_pane_new_tab"
 
 # action -> (Windows/Linux, macOS). Both are lists because one action often
 # needs several spellings to be reachable at all.
@@ -130,6 +131,7 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     MOVE_PANE_DOWN: (["Alt+Shift+Down"], ["Ctrl+Alt+Shift+Down"]),
     MOVE_PANE_NEXT_TAB: (["Alt+Shift+PgDown"], ["Ctrl+Alt+Shift+PgDown"]),
     MOVE_PANE_PREV_TAB: (["Alt+Shift+PgUp"], ["Ctrl+Alt+Shift+PgUp"]),
+    MOVE_PANE_NEW_TAB: (["Alt+Shift+T"], ["Ctrl+Alt+Shift+T"]),
 }
 
 # How many tabs are reachable by number. The ninth means "the last tab",
@@ -214,6 +216,7 @@ ACTION_LABELS = {
     MOVE_PANE_DOWN: "Move pane down",
     MOVE_PANE_NEXT_TAB: "Move pane to the next tab",
     MOVE_PANE_PREV_TAB: "Move pane to the previous tab",
+    MOVE_PANE_NEW_TAB: "Move pane to a new tab",
 }
 
 for _slot in range(1, TAB_SLOTS + 1):

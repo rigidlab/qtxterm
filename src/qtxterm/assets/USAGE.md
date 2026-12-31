@@ -25,7 +25,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Move the keyboard between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` |
 | Move a pane | Right-click → **Pane → Move Left/Right** (or Up/Down) |
 | Move a pane to another tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp`, or right-click → **Pane → Move to Tab** |
-| Pull a pane into its own tab | Right-click → **Pane → Move to New Tab** |
+| Pull a pane into its own tab | `Alt+Shift+T`, or right-click → **Pane → Move to New Tab** |
 | Name a pane | Double-click its name, or right-click → **Pane → Rename...** |
 
 Only shells actually installed on your machine appear under **New Terminal**,
@@ -137,7 +137,7 @@ terminal it belongs with, say.
 
 `Alt+Shift+PgDown` and `Alt+Shift+PgUp` move the active pane to the next or
 previous tab, and you go with it. Like `Ctrl+Tab`, they wrap around at either
-end.
+end. `Alt+Shift+T` pulls the active pane out into a new tab.
 
 However you move it, a pane keeps its shell, scrollback, page and running
 processes; only where it sits changes.
@@ -185,6 +185,7 @@ one or the other already in their fingers.
 | Move between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` | `Cmd+Opt+←` and friends |
 | Move the pane itself | `Alt+Shift+←` `→` `↑` `↓` | `Cmd+Opt+Shift+←` and friends |
 | Move the pane to the next / previous tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp` | `Cmd+Opt+Shift+PgDown` / `Cmd+Opt+Shift+PgUp` |
+| Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
 
 On Windows and Linux the splits have a second pair, `Ctrl+Shift+|` for right

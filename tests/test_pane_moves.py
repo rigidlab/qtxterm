@@ -323,6 +323,19 @@ def test_the_keyboard_joins_a_lone_pane_to_another_tab(tabs, qtbot, action) -> N
     assert tabs.active_pane() is moved
 
 
+def test_the_keyboard_pulls_a_pane_into_a_new_tab(tabs, qtbot) -> None:
+    first = terminal(tabs)
+    moved = split(tabs, qtbot)
+
+    press(tabs, qtbot, shortcuts.MOVE_PANE_NEW_TAB)
+    assert [panes(tabs, i) for i in range(tabs.count())] == [[first], [moved]]
+    assert tabs.active_pane() is moved
+
+    # Already on its own, so there is nothing left to do.
+    press(tabs, qtbot, shortcuts.MOVE_PANE_NEW_TAB)
+    assert [panes(tabs, i) for i in range(tabs.count())] == [[first], [moved]]
+
+
 def test_with_one_tab_there_is_nowhere_to_move_a_pane(tabs, qtbot) -> None:
     before = [terminal(tabs), split(tabs, qtbot)]
 

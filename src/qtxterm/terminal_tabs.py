@@ -194,6 +194,10 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.MOVE_PANE_DOWN, lambda: self.move_active_pane(0, 1))
         register(shortcuts.MOVE_PANE_NEXT_TAB, lambda: self.move_active_pane_by_tab(1))
         register(shortcuts.MOVE_PANE_PREV_TAB, lambda: self.move_active_pane_by_tab(-1))
+        register(
+            shortcuts.MOVE_PANE_NEW_TAB,
+            lambda: self.move_pane_to_new_tab(self.active_pane()),
+        )
         for slot in range(1, shortcuts.TAB_SLOTS + 1):
             register(
                 shortcuts.tab_slot_action(slot),
