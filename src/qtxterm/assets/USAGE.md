@@ -28,7 +28,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Pull a pane into its own tab | `Alt+Shift+T`, or right-click → **Pane → Move to New Tab** |
 | Maximize a pane, or put it back | `Alt+Shift+M`, or the □ on its name |
 | Minimize a pane | `Alt+Shift+N`, or the – on its name |
-| Restore a minimized pane | Click it under the tab, or `Alt+Shift+R` for the last one |
+| Restore a minimized pane | Click it under the tab, `Alt+↓` to it and press `Enter`, or `Alt+Shift+R` for the last one |
 | Add a pane to the layout | `Alt+Shift+Enter` |
 | Arrange the panes | The button beside `+`, or `Alt+Shift+L` for the next layout |
 | Name a pane | Double-click its name, or right-click → **Pane → Rename...** |
@@ -93,7 +93,9 @@ or use the menu bar there.
 `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` move the keyboard between panes. They go by
 where panes actually sit on screen, not by the order they were created, so
 `Alt+→` lands on the pane genuinely to the right even in a nested split. There
-is no wraparound - from the rightmost pane, `Alt+→` stays put.
+is no wraparound - from the rightmost pane, `Alt+→` stays put. From the lowest
+pane, `Alt+↓` goes on to the [minimized panes](#maximizing-and-minimizing), if
+there are any.
 
 A new pane takes the keyboard as soon as it opens, whether it came from a
 split or a new tab, so you can type into it straight away without clicking
@@ -153,6 +155,11 @@ again puts everything back as it was. The **–** puts the pane away: the others
 take its space, and its name goes in a bar under the tab. Click it there to
 bring it back to where it was. Whatever is running in a pane keeps running
 while it is out of sight.
+
+From the keyboard, `Alt+↓` in the lowest pane selects the first name in the
+bar. `Alt+←` and `Alt+→` move along it, `Enter` brings the selected pane back,
+and `Alt+↑` or `Esc` returns to the pane you came from. `Alt+Shift+W` closes
+the selected one.
 
 Splitting, moving or arranging panes puts a maximized one back first. The last
 pane in view cannot be minimized, and if it closes, a minimized one takes its

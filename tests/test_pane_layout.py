@@ -453,6 +453,96 @@ def test_the_window_shows_the_bar_under_the_tab(qtbot, tmp_path) -> None:
     window.close()
 
 
+@pytest.fixture
+def window(qtbot, tmp_path):
+    settings = QSettings(str(tmp_path / "bar.ini"), QSettings.Format.IniFormat)
+    window = MainWindow(settings=settings)
+    qtbot.addWidget(window)
+    window.resize(1000, 640)
+    window.show()
+    window.activateWindow()
+    qtbot.waitExposed(window)
+    yield window
+    window.close()
+
+
+def selected(window) -> str | None:
+    pane = window._minimized_bar._selected()
+    return pane.custom_name if pane else None
+
+
+def test_the_keyboard_reaches_minimized_panes(window, qtbot) -> None:
+    tabs = window._tabs
+    a = tab(tabs, "a")
+    below = split(tabs, qtbot, "below", STACKED)
+    b, c = split(tabs, qtbot, "b"), split(tabs, qtbot, "c")
+    tabs.minimize_pane(b)
+    tabs.minimize_pane(c)
+    tabs.activate_pane(a)
+
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_DOWN)
+    assert tabs.active_pane() is below and selected(window) is None
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_DOWN)
+    assert selected(window) == "b"
+    # Neither end wraps around, nor leads back to the panes.
+    for action, name in (
+        (shortcuts.FOCUS_PANE_LEFT, "b"),
+        (shortcuts.FOCUS_PANE_RIGHT, "c"),
+        (shortcuts.FOCUS_PANE_RIGHT, "c"),
+        (shortcuts.FOCUS_PANE_DOWN, "c"),
+    ):
+        press(tabs, qtbot, action)
+        assert selected(window) == name
+    assert set(rects(tabs)) == {"a", "below"}
+
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_UP)
+    assert selected(window) is None
+    assert tabs._owning_pane(QApplication.focusWidget()) is below
+
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_DOWN)
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_RIGHT)
+    qtbot.keyClick(window.windowHandle(), Qt.Key.Key_Return)
+    qtbot.wait(20)
+    assert tabs.active_pane() is c and not c.is_minimized
+    assert tabs._owning_pane(QApplication.focusWidget()) is c
+    assert tabs.minimized_panes() == [b]
+
+
+def test_the_selection_survives_a_rename_and_not_its_pane(window, qtbot) -> None:
+    tabs = window._tabs
+    a = tab(tabs, "a")
+    b, c = split(tabs, qtbot, "b"), split(tabs, qtbot, "c")
+    tabs.minimize_pane(b)
+    tabs.minimize_pane(c)
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_DOWN)
+    b.rename("renamed")
+    assert selected(window) == "renamed"
+
+    # Closes what is selected, not the pane last typed in.
+    press(tabs, qtbot, shortcuts.CLOSE_PANE)
+    assert tabs.panes_in_current_tab() == [a, c]
+    assert tabs._owning_pane(QApplication.focusWidget()) is a
+
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_DOWN)
+    assert selected(window) == "c"
+    qtbot.keyClick(window.windowHandle(), Qt.Key.Key_Escape)
+    assert tabs._owning_pane(QApplication.focusWidget()) is a
+
+
+def test_changing_tab_from_the_bar_goes_to_a_pane(window, qtbot) -> None:
+    tabs = window._tabs
+    other = tab(tabs, "other")
+    tab(tabs, "a")
+    split(tabs, qtbot, "b")
+    tabs.minimize_pane()
+    press(tabs, qtbot, shortcuts.FOCUS_PANE_DOWN)
+    assert selected(window) == "b"
+
+    press(tabs, qtbot, shortcuts.NEXT_TAB)
+    assert tabs.active_pane() is other
+    assert tabs._owning_pane(QApplication.focusWidget()) is other
+
+
 # -- arrange ----------------------------------------------------------------
 
 

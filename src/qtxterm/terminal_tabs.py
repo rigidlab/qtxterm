@@ -4,8 +4,8 @@ import html
 import itertools
 from dataclasses import replace
 
-from PySide6.QtCore import QEvent, QPoint, QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QKeySequence, QPainter, QPalette, QShortcut
+from PySide6.QtCore import QEvent, QKeyCombination, QPoint, QRect, Qt, QTimer, Signal
+from PySide6.QtGui import QKeyEvent, QKeySequence, QPainter, QPalette, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -56,6 +56,8 @@ class TerminalTabWidget(QTabWidget):
     all_tabs_closed = Signal()
     # Panes came, went, moved, were renamed, minimized or brought back.
     panes_changed = Signal()
+    # The keyboard went down past the last pane, to the minimized ones.
+    minimized_bar_entered = Signal()
     # Re-emitted from whichever tab was right-clicked, so listeners wire up
     # once here instead of per-tab.
     context_menu_requested = Signal(QPoint)
@@ -155,6 +157,13 @@ class TerminalTabWidget(QTabWidget):
         if self._keybinding_store is not None:
             return self._keybinding_store.sequences_for(action)
         return shortcuts.sequences_for(action)
+
+    def is_key_for(self, event: QKeyEvent, action: str) -> bool:
+        """Whether a key press is one of those bound to `action`."""
+        # macOS marks the arrows as keypad keys, which bindings do not.
+        held = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+        pressed = QKeySequence(QKeyCombination(held, Qt.Key(event.key())))
+        return any(QKeySequence(s) == pressed for s in self._sequences_for(action))
 
     def menu_text(self, text: str, action: str) -> str:
         """`text` for a menu entry, with the keys that do the same beside it.
@@ -1232,10 +1241,15 @@ class TerminalTabWidget(QTabWidget):
         return self._panes_in(self.currentWidget())
 
     def focus_pane_in_direction(self, dx: int, dy: int) -> PaneWidget | None:
-        """Move the keyboard to the neighbouring pane in a direction."""
+        """Move the keyboard to the neighbouring pane in a direction.
+
+        Below the lowest are the minimized ones, in their bar.
+        """
         best = self.pane_in_direction(dx, dy)
         if best is not None:
             self.activate_pane(best)
+        elif dy > 0 and self.minimized_panes():
+            self.minimized_bar_entered.emit()
         return best
 
     def pane_in_direction(self, dx: int, dy: int) -> PaneWidget | None:
