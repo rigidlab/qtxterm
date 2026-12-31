@@ -380,3 +380,65 @@ def test_there_is_no_x_on_a_pane_alone_in_its_tab(tabs, qtbot) -> None:
     click(only, QPoint(only.width() - 5, only.height() - 5))
     qtbot.wait(50)
     assert panes(tabs) == [only]
+
+
+def grid(tabs, qtbot, columns_first: bool) -> list[list]:
+    """Two rows of three panes, as nested splits made in either order."""
+    along, across = (
+        (SIDE_BY_SIDE, STACKED) if columns_first else (STACKED, SIDE_BY_SIDE)
+    )
+    lines, per_line = (3, 2) if columns_first else (2, 3)
+    heads = [terminal(tabs)]
+    for _ in range(lines - 1):
+        heads.append(split(tabs, qtbot, along))
+    filled = []
+    for head in heads:
+        tabs.activate_pane(head)
+        filled.append(
+            [head] + [split(tabs, qtbot, across) for _ in range(per_line - 1)]
+        )
+    if columns_first:
+        return [list(row) for row in zip(*filled)]
+    return filled
+
+
+@pytest.mark.parametrize("columns_first", [True, False])
+@pytest.mark.parametrize("nudge", [0, 25, -25])
+def test_a_grid_is_walked_one_pane_at_a_time(tabs, qtbot, columns_first, nudge) -> None:
+    """Dividers in different columns rarely line up to the pixel, and the
+    far pane lining up better must not make it the neighbour."""
+    rows = grid(tabs, qtbot, columns_first)
+    # Shift the divider of the middle line of panes only.
+    splitter = rows[0][1].parentWidget()
+    sizes = splitter.sizes()
+    splitter.setSizes([sizes[0] + nudge, sizes[1] - nudge, *sizes[2:]])
+    qtbot.wait(20)
+
+    for row in rows:
+        tabs.activate_pane(row[0])
+        assert [tabs.focus_pane_in_direction(1, 0) for _ in range(2)] == row[1:]
+        assert tabs.focus_pane_in_direction(1, 0) is None
+        assert [tabs.focus_pane_in_direction(-1, 0) for _ in range(2)] == row[1::-1]
+
+
+@pytest.mark.parametrize("sideways", [True, False])
+def test_a_split_middle_is_not_skipped(tabs, qtbot, sideways) -> None:
+    """Full-size panes either side of a divided one line up perfectly with
+    each other, but they are not neighbours."""
+    along, across = (SIDE_BY_SIDE, STACKED) if sideways else (STACKED, SIDE_BY_SIDE)
+    forward, back = ((1, 0), (-1, 0)) if sideways else ((0, 1), (0, -1))
+    first = terminal(tabs)
+    middle = split(tabs, qtbot, along)
+    last = split(tabs, qtbot, along)
+    tabs.activate_pane(middle)
+    other_half = split(tabs, qtbot, across)
+    halves = {middle, other_half}
+
+    tabs.activate_pane(first)
+    assert tabs.focus_pane_in_direction(*forward) in halves
+    assert tabs.focus_pane_in_direction(*forward) is last
+    assert tabs.focus_pane_in_direction(*back) in halves
+    assert tabs.focus_pane_in_direction(*back) is first
+    # And from the other half as well.
+    tabs.activate_pane(other_half)
+    assert tabs.focus_pane_in_direction(*forward) is last

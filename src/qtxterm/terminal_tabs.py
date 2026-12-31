@@ -916,14 +916,16 @@ class TerminalTabWidget(QTabWidget):
         lands on the pane genuinely to the right rather than on whatever comes
         next in the splitter tree.
 
-        Candidates are ranked by how much of their edge lines up with the
-        current pane, then by distance, then top-left first. Ranking by
-        distance between centres looked equivalent and was not: with a tall
-        pane on the left and two stacked on the right, the two candidates'
-        centres sat 138 and 139 pixels off axis, so which one Alt+Right chose
-        came down to a single pixel and would flip if the splitter moved.
-        Overlap is stable under that, and the final top-left tie-break means
-        an exact tie still resolves the same way every time.
+        The nearest wins, measured across the gap between the two edges that
+        face each other: every pane directly alongside is one divider away,
+        and anything further off is behind one of those. Between several
+        alongside, the one sharing most of the edge wins, then the top-left
+        one, so a tie always resolves the same way.
+
+        Distance has to come first. Ranked by shared edge, a full-height pane
+        two columns away beat the half-height ones in between. And it has to
+        be the gap, not the distance between centres, which depends on the
+        size of the panes and can flip when a divider moves a pixel.
         """
         current = self.active_pane()
         panes = self.panes_in_current_tab()
@@ -938,21 +940,29 @@ class TerminalTabWidget(QTabWidget):
                 continue
             rect = self.pane_rect(pane)
             if dx:
-                along = (rect.center().x() - origin.center().x()) * dx
+                gap = (
+                    rect.left() - origin.right()
+                    if dx > 0
+                    else origin.left() - rect.right()
+                )
                 overlap = min(rect.bottom(), origin.bottom()) - max(
                     rect.top(), origin.top()
                 )
             else:
-                along = (rect.center().y() - origin.center().y()) * dy
+                gap = (
+                    rect.top() - origin.bottom()
+                    if dy > 0
+                    else origin.top() - rect.bottom()
+                )
                 overlap = min(rect.right(), origin.right()) - max(
                     rect.left(), origin.left()
                 )
             # Strictly beyond us in the direction asked for, and sharing at
             # least some edge - a pane diagonally opposite is not "to the
             # right", and stepping to it would be a jump nobody predicted.
-            if along <= 0 or overlap <= 0:
+            if gap <= 0 or overlap <= 0:
                 continue
-            score = (-overlap, along, rect.top(), rect.left())
+            score = (gap, -overlap, rect.top(), rect.left())
             if best_score is None or score < best_score:
                 best, best_score = pane, score
 
