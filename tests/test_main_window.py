@@ -15,6 +15,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QDockWidget, QMenu
 
 from conftest import FakePtySession
+from qtxterm import keybindings, shortcuts
 from qtxterm.cron import CronJob
 from qtxterm.instance import InstanceNameError, claim_instance
 from qtxterm.main_window import MainWindow
@@ -376,6 +377,25 @@ def test_the_status_bar_follows_a_rename(qtbot, tmp_path: Path) -> None:
     assert window._cron_status.text().startswith("Cron (feeds): ")
 
 
+def test_the_file_menu_shows_the_keys_for_a_new_tab(
+    qtbot, tmp_path: Path, monkeypatch
+) -> None:
+    # Never the real file: this test saves to it.
+    monkeypatch.setattr(
+        keybindings, "default_keybindings_path", lambda: tmp_path / "keys.json"
+    )
+    window = MainWindow(settings=make_settings(tmp_path))
+    qtbot.addWidget(window)
+    entry = window._new_terminal_menu.actions()[0]
+    default = shortcuts.display_sequences_for(shortcuts.NEW_TAB)[0]
+    assert entry.text() == f"Default Shell\t{default}"
+
+    window._keybinding_store.set_sequences(shortcuts.NEW_TAB, ["F9"])
+    window._new_terminal_menu.aboutToShow.emit()
+
+    assert entry.text() == "Default Shell\tF9"
+
+
 def test_right_clicking_a_web_page_offers_the_pane_menu(qtbot, tmp_path: Path) -> None:
     """After the page's own entries, and acting on the page clicked."""
     window = MainWindow(settings=make_settings(tmp_path))
@@ -393,7 +413,7 @@ def test_right_clicking_a_web_page_offers_the_pane_menu(qtbot, tmp_path: Path) -
     assert tabs.active_pane() is clicked
     assert [a.text() for a in menu.actions() if not a.isSeparator()] == ["Back", "Pane"]
     pane_menu = menu.actions()[-1].menu()
-    entries = {a.text(): a for a in pane_menu.actions()}
+    entries = {a.text().split("\t")[0]: a for a in pane_menu.actions()}
     for name in ("Split Right", "Split Down", "Terminal Right", "Terminal Down"):
         assert entries[name].isEnabled()
     entries["Close"].trigger()

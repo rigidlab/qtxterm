@@ -87,8 +87,16 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     # Ctrl+Tab is the cross-platform gesture, but on macOS it must be spelled
     # Meta+Tab or Qt hands it to Cmd+Tab, the OS app switcher. Cmd+Shift+[ ]
     # is the Mac-native pair and is offered alongside.
-    NEXT_TAB: (["Ctrl+Tab"], ["Meta+Tab", "Ctrl+Shift+]"]),
-    PREV_TAB: (["Ctrl+Shift+Tab"], ["Meta+Shift+Tab", "Ctrl+Shift+["]),
+    # The PgDown/PgUp pair is the one that takes a pane along when Shift is
+    # added, just as with the arrows: Alt goes, Alt+Shift takes the pane too.
+    NEXT_TAB: (
+        ["Ctrl+Tab", "Alt+PgDown"],
+        ["Meta+Tab", "Ctrl+Shift+]", "Ctrl+Alt+PgDown"],
+    ),
+    PREV_TAB: (
+        ["Ctrl+Shift+Tab", "Alt+PgUp"],
+        ["Meta+Shift+Tab", "Ctrl+Shift+[", "Ctrl+Alt+PgUp"],
+    ),
     FIND: (["Ctrl+Shift+F"], ["Ctrl+F"]),
     # Ctrl+Insert / Shift+Insert are the older Windows and X11 gestures, still
     # muscle memory for a lot of people and free of any shell meaning.

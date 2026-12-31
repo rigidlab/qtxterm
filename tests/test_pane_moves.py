@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QApplication
 
 from conftest import FakePtySession
 from qtxterm import shortcuts
+from qtxterm.keybindings import KeybindingStore
 from qtxterm.pane_drag import DOWN, LEFT, RIGHT, UP, drop_side, side_rect
 from qtxterm.pane_menu import PaneMenu
 from qtxterm.terminal_tabs import PANE_BROWSER, TerminalTabWidget
@@ -281,9 +282,9 @@ def test_a_lone_browser_tab_can_join_a_terminal(tabs, qtbot) -> None:
     assert set(tabs._auto_titles) == {tabs.widget(0)}
 
 
-def press(tabs, qtbot, action) -> None:
+def press(tabs, qtbot, action, spelling: int = 0) -> None:
     """Press the keys bound to `action`, as the window would receive them."""
-    chord = QKeySequence(shortcuts.sequences_for(action)[0])[0]
+    chord = QKeySequence(shortcuts.sequences_for(action)[spelling])[0]
     window = tabs.window().windowHandle()
     qtbot.keyClick(window, chord.key(), chord.keyboardModifiers())
 
@@ -355,13 +356,62 @@ def test_moving_a_pane_keeps_a_renamed_tabs_name(tabs, qtbot) -> None:
     assert tabs.tabText(0) == "0:work"
 
 
+def name(action) -> str:
+    """A menu entry without the keys shown beside it."""
+    return action.text().split("\t")[0]
+
+
+def test_the_menu_shows_the_keys_in_force(qtbot, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(shortcuts, "IS_MAC", False)
+    store = KeybindingStore(tmp_path / "keybindings.json")
+    tabs = TerminalTabWidget(keybinding_store=store)
+    qtbot.addWidget(tabs)
+    for _ in range(4):
+        terminal(tabs)
+    tabs.setCurrentIndex(1)
+    menu = PaneMenu("Pane", tabs)
+    qtbot.addWidget(menu)
+
+    def shown(of) -> dict[str, str]:
+        of_menu = [a.text().partition("\t") for a in of.actions()]
+        return {text: keys for text, _tab, keys in of_menu if text}
+
+    assert shown(menu)["Close"] == "Alt+Shift+W"
+    assert shown(menu)["Move to New Tab"] == "Alt+Shift+T"
+    assert shown(menu._tab_menu) == {
+        "0:bash": "Alt+Shift+PgUp",
+        "2:bash": "Alt+Shift+PgDown",
+        "3:bash": "",
+    }
+
+    store.set_sequences(shortcuts.CLOSE_PANE, ["Ctrl+Alt+Shift+K"])
+    store.set_sequences(shortcuts.MOVE_PANE_NEW_TAB, [])
+    menu.refresh()
+    assert shown(menu)["Close"] == "Ctrl+Alt+Shift+K"
+    assert shown(menu)["Move to New Tab"] == ""
+
+
+def test_shift_takes_the_pane_along_the_same_way(tabs, qtbot) -> None:
+    """Alt+PgDown goes to the next tab; with Shift the pane comes too."""
+    first = terminal(tabs)
+    moved = split(tabs, qtbot)
+    second = terminal(tabs)
+    tabs.setCurrentIndex(0)
+
+    for action, index in ((shortcuts.NEXT_TAB, 1), (shortcuts.PREV_TAB, 0)):
+        press(tabs, qtbot, action, spelling=-1)
+        assert tabs.currentIndex() == index
+        assert panes(tabs) == [first, moved]
+        assert panes(tabs, 1) == [second]
+
+
 def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
     menu = PaneMenu("Pane", tabs)
     qtbot.addWidget(menu)
 
     def enabled() -> set[str]:
         menu.refresh()
-        return {a.text() for a in menu.actions() if a.text() and a.isEnabled()}
+        return {name(a) for a in menu.actions() if a.text() and a.isEnabled()}
 
     assert enabled() == set()
     terminal(tabs)
@@ -383,7 +433,7 @@ def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
 
     terminal(tabs, "zsh")
     assert enabled() == alone | {"Move to Tab"}
-    assert [a.text() for a in menu._tab_menu.actions()] == ["0:bash"]
+    assert [name(a) for a in menu._tab_menu.actions()] == ["0:bash"]
     menu._tab_menu.actions()[0].trigger()
     assert tabs.count() == 1
     assert len(panes(tabs)) == 3

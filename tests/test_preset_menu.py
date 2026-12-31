@@ -354,7 +354,7 @@ def test_pane_submenu_holds_every_pane_action(qtbot, tmp_path: Path):
     menu = context_menu_with(qtbot, tmp_path, FakeTerminal())
 
     pane = next(a for a in menu.actions() if a.text() == "Pane").menu()
-    texts = [a.text() for a in pane.actions() if not a.isSeparator()]
+    texts = [a.text().split("\t")[0] for a in pane.actions() if not a.isSeparator()]
 
     assert texts == [
         "Split Right",

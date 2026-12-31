@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QWidget
 
+from qtxterm import shortcuts
 from qtxterm.browser_widget import BrowserWidget
 from qtxterm.terminal_tabs import PANE_BROWSER, PANE_TERMINAL, TerminalTabWidget
 
 _DIRECTIONS = (
-    ("Move Left", -1, 0),
-    ("Move Right", 1, 0),
-    ("Move Up", 0, -1),
-    ("Move Down", 0, 1),
+    ("Move Left", -1, 0, shortcuts.MOVE_PANE_LEFT),
+    ("Move Right", 1, 0, shortcuts.MOVE_PANE_RIGHT),
+    ("Move Up", 0, -1, shortcuts.MOVE_PANE_UP),
+    ("Move Down", 0, 1, shortcuts.MOVE_PANE_DOWN),
 )
 
 
@@ -30,9 +32,21 @@ class PaneMenu(QMenu):
         self._tabs = tabs
         right, down = Qt.Orientation.Horizontal, Qt.Orientation.Vertical
 
-        self._split_actions = []
-        for text, orientation in (("Split Right", right), ("Split Down", down)):
+        # (entry, name, shortcut); refresh() writes the keys beside the name,
+        # since they can be rebound while the app is running.
+        self._with_keys: list[tuple[QAction, str, str]] = []
+
+        def add(text: str, shortcut: str) -> QAction:
             action = self.addAction(text)
+            self._with_keys.append((action, text, shortcut))
+            return action
+
+        self._split_actions = []
+        for text, orientation, shortcut in (
+            ("Split Right", right, shortcuts.SPLIT_RIGHT),
+            ("Split Down", down, shortcuts.SPLIT_DOWN),
+        ):
+            action = add(text, shortcut)
             action.triggered.connect(
                 lambda _checked=False, o=orientation: tabs.split_active(o)
             )
@@ -50,15 +64,15 @@ class PaneMenu(QMenu):
         self.addSeparator()
 
         self._move_actions = []
-        for text, dx, dy in _DIRECTIONS:
-            action = self.addAction(text)
+        for text, dx, dy, shortcut in _DIRECTIONS:
+            action = add(text, shortcut)
             action.triggered.connect(
                 lambda _checked=False, x=dx, y=dy: tabs.move_active_pane(x, y)
             )
             self._move_actions.append((action, dx, dy))
         self._tab_menu = QMenu("Move to Tab", self)
         self.addMenu(self._tab_menu)
-        self._new_tab_action = self.addAction("Move to New Tab")
+        self._new_tab_action = add("Move to New Tab", shortcuts.MOVE_PANE_NEW_TAB)
         self._new_tab_action.triggered.connect(
             lambda: tabs.move_pane_to_new_tab(tabs.active_pane())
         )
@@ -66,7 +80,7 @@ class PaneMenu(QMenu):
         self._rename_action.triggered.connect(self._rename)
         self.addSeparator()
 
-        self._close_action = self.addAction("Close")
+        self._close_action = add("Close", shortcuts.CLOSE_PANE)
         self._close_action.triggered.connect(tabs.close_active_pane)
 
         self.aboutToShow.connect(self.refresh)
@@ -87,6 +101,8 @@ class PaneMenu(QMenu):
         has_pane = tabs.active_pane() is not None
         in_split = len(tabs.panes_in_current_tab()) > 1
 
+        for action, text, shortcut in self._with_keys:
+            action.setText(tabs.menu_text(text, shortcut))
         for action in (*self._split_actions, self._close_action):
             action.setEnabled(has_pane)
         kind = "Terminal" if self._other_kind() == PANE_TERMINAL else "Browser"
@@ -101,12 +117,21 @@ class PaneMenu(QMenu):
         self._rename_action.setEnabled(in_split)
 
         self._tab_menu.clear()
+        # With two tabs both keys lead to the other one; show the first.
+        neighbours = {}
+        if tabs.count() > 1:
+            here, count = tabs.currentIndex(), tabs.count()
+            neighbours[(here - 1) % count] = shortcuts.MOVE_PANE_PREV_TAB
+            neighbours[(here + 1) % count] = shortcuts.MOVE_PANE_NEXT_TAB
         for index in range(tabs.count()):
             if index == tabs.currentIndex():
                 continue
             root = tabs.widget(index)
             # Doubled, or an & in a tab's name would become a mnemonic.
-            action = self._tab_menu.addAction(tabs.tabText(index).replace("&", "&&"))
+            text = tabs.tabText(index).replace("&", "&&")
+            if index in neighbours:
+                text = tabs.menu_text(text, neighbours[index])
+            action = self._tab_menu.addAction(text)
             action.triggered.connect(
                 lambda _checked=False, r=root: tabs.move_pane_to_tab(
                     tabs.active_pane(), r

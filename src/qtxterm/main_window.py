@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QStyle,
 )
 
+from qtxterm import shortcuts
 from qtxterm.about_dialog import AboutDialog
 from qtxterm.appearance import AppearanceStore
 from qtxterm.branding import app_icon
@@ -286,10 +287,17 @@ class MainWindow(QMainWindow):
         self._file_menu = self.menuBar().addMenu("&File")
         self._new_terminal_menu = self._file_menu.addMenu("New Terminal")
 
-        default_action = self._new_terminal_menu.addAction(
-            "Default Shell\tCtrl+Shift+T"
-        )
+        default_action = self._new_terminal_menu.addAction("Default Shell")
         default_action.triggered.connect(lambda: self._tabs.new_tab())
+
+        def show_keys() -> None:
+            default_action.setText(
+                self._tabs.menu_text("Default Shell", shortcuts.NEW_TAB)
+            )
+
+        # Each time, because the keys can be rebound while the app is running.
+        self._new_terminal_menu.aboutToShow.connect(show_keys)
+        show_keys()
 
         shells = known_shells()
         if shells:

@@ -14,7 +14,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | New tab (specific shell) | **File → New Terminal →** PowerShell / Command Prompt / Git Bash / WSL: *distro* |
 | New browser tab | **File → New Browser** |
 | Close tab | `Ctrl+Shift+W`, or the `x` on the tab |
-| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
+| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab`, or `Alt+PgDown` / `Alt+PgUp` |
 | Go to tab 0-8, or the last | `Alt+0` ... `Alt+9`, or `Ctrl+Alt+0` ... |
 | Rename a tab | Double-click the tab |
 | Find in the scrollback | `Ctrl+Shift+F` |
@@ -166,8 +166,8 @@ find-and-replace would suggest, and the reason is worth a sentence:
 |---|---|---|
 | New tab | `Ctrl+Shift+T` | `Cmd+T` |
 | Close tab | `Ctrl+Shift+W` | `Cmd+W` |
-| Next tab | `Ctrl+Tab` | `Ctrl+Tab` or `Cmd+Shift+]` |
-| Previous tab | `Ctrl+Shift+Tab` | `Ctrl+Shift+Tab` or `Cmd+Shift+[` |
+| Next tab | `Ctrl+Tab` or `Alt+PgDown` | `Ctrl+Tab`, `Cmd+Shift+]` or `Cmd+Opt+PgDown` |
+| Previous tab | `Ctrl+Shift+Tab` or `Alt+PgUp` | `Ctrl+Shift+Tab`, `Cmd+Shift+[` or `Cmd+Opt+PgUp` |
 | Go to tab 0-8, or the last with 9 | `Alt+0`..`Alt+9` or `Ctrl+Alt+0`..`9` | `Cmd+Opt+0`, `Cmd+1`..`Cmd+9` |
 | Find | `Ctrl+Shift+F` | `Cmd+F` |
 | Copy | `Ctrl+Shift+C` or `Ctrl+Insert` | `Cmd+C` |
@@ -183,6 +183,15 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Move the pane to the next / previous tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp` | `Cmd+Opt+Shift+PgDown` / `Cmd+Opt+Shift+PgUp` |
 | Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
+
+Three patterns cover most of the Windows and Linux column:
+
+- `Ctrl+Shift` is for tabs and the app: new, close, find, copy, paste.
+- `Alt` goes somewhere: an arrow to a pane, `PgDown` or a number to a tab.
+- `Alt+Shift` changes panes. With an arrow or `PgDown` it goes the same way
+  as `Alt` does, and takes the pane with you.
+
+The **Pane** menu shows the keys beside each entry.
 
 Where two chords are listed they both work on purpose. `Alt+1` is GNOME
 Terminal's and `Ctrl+Alt+1` is Windows Terminal's, and people arrive with

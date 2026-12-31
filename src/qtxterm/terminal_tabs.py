@@ -128,6 +128,25 @@ class TerminalTabWidget(QTabWidget):
             "File → New Terminal for a specific shell",
         )
 
+    def _sequences_for(self, action: str) -> list[str]:
+        # Through the store when there is one, so a user override wins;
+        # straight from the table otherwise, which is what tests and
+        # embedders get.
+        if self._keybinding_store is not None:
+            return self._keybinding_store.sequences_for(action)
+        return shortcuts.sequences_for(action)
+
+    def menu_text(self, text: str, action: str) -> str:
+        """`text` for a menu entry, with the keys that do the same beside it.
+
+        As text after a tab rather than QAction.setShortcut(), which would
+        bind the keys a second time and make Qt fire neither.
+        """
+        sequences = self._sequences_for(action)
+        if not sequences:
+            return text
+        return f"{text}\t{shortcuts.display_sequence(sequences[0])}"
+
     def _install_shortcuts(self) -> None:
         """Bind every action, using the sequences chosen for this platform.
 
@@ -154,16 +173,8 @@ class TerminalTabWidget(QTabWidget):
                 bound.append(shortcut)
             return bound
 
-        def seq(action: str) -> list[str]:
-            # Through the store when there is one, so a user override wins;
-            # straight from the table otherwise, which is what tests and
-            # embedders get.
-            if self._keybinding_store is not None:
-                return self._keybinding_store.sequences_for(action)
-            return shortcuts.sequences_for(action)
-
         def register(action: str, slot) -> None:
-            self._shortcuts.extend(bind(seq(action), slot))
+            self._shortcuts.extend(bind(self._sequences_for(action), slot))
 
         register(shortcuts.NEW_TAB, lambda: self.new_tab())
         register(shortcuts.CLOSE_TAB, self._close_current_tab)
