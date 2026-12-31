@@ -306,6 +306,8 @@ class TerminalTabWidget(QTabWidget):
     def _add_tab(self, widget):
         self._auto_titles[widget] = widget.default_title
         index = self.addTab(widget, "")
+        # Before it is shown, so a terminal starts at the size it keeps.
+        self._refresh_pane_indicators()
         self.setCurrentIndex(index)
         self._renumber()
         # addTab leaves Qt's focus on the tab bar, so a brand new terminal
@@ -777,11 +779,10 @@ class TerminalTabWidget(QTabWidget):
             splitter.deleteLater()
 
     def _refresh_pane_indicators(self) -> None:
-        """Frame the panes of a split, picking out the focused one.
+        """Name every pane, and frame those in a split.
 
-        With one pane per tab there is nothing to disambiguate and the tab
-        already outlines it; with several, every pane needs a boundary and
-        "which one will this command go to?" needs an answer.
+        With several panes in a tab, each needs a boundary and "which one will
+        this command go to?" needs an answer. A pane alone is always it.
         """
         appearance = (
             self._appearance_store.current if self._appearance_store else Appearance()
@@ -792,7 +793,7 @@ class TerminalTabWidget(QTabWidget):
             for number, pane in enumerate(panes, start=1):
                 pane.set_pane_state(
                     len(panes) > 1,
-                    len(panes) > 1 and pane is active,
+                    len(panes) == 1 or pane is active,
                     number,
                     appearance,
                 )

@@ -21,8 +21,7 @@ _DIRECTIONS = (
 class PaneMenu(QMenu):
     """Acts on the active pane. Shown in the menu bar and on right-click.
 
-    In the menu bar too because a web page can replace its right-click menu,
-    and a pane alone in its tab has no name strip to click.
+    In the menu bar too because a web page can replace its right-click menu.
     """
 
     def __init__(
@@ -112,9 +111,7 @@ class PaneMenu(QMenu):
         for action, dx, dy in self._move_actions:
             action.setEnabled(tabs.pane_in_direction(dx, dy) is not None)
         self._new_tab_action.setEnabled(in_split)
-        # The name is only shown in a split, so renaming a lone pane would
-        # look like it did nothing.
-        self._rename_action.setEnabled(in_split)
+        self._rename_action.setEnabled(has_pane)
 
         self._tab_menu.clear()
         # With two tabs both keys lead to the other one; show the first.

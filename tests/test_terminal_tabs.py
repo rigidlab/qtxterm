@@ -670,18 +670,17 @@ def test_close_pane_collapse_survives_three_panes(qtbot) -> None:
     assert isinstance(tabs.widget(0), TerminalWidget)
 
 
-def test_pane_border_only_shows_when_a_tab_has_several_panes(qtbot) -> None:
+def test_panes_are_framed_only_when_a_tab_has_several(qtbot) -> None:
     tabs = make_tabs(qtbot)
     only = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
-    tabs._refresh_pane_indicators()
-    assert only._is_active_pane is False
+    assert (only._in_split, only._is_active_pane) == (False, True)
 
     second = tabs.split_active(Qt.Orientation.Horizontal, pty_session=FakePtySession())
-    assert second._is_active_pane is True
-    assert only._is_active_pane is False
+    assert (second._in_split, second._is_active_pane) == (True, True)
+    assert (only._in_split, only._is_active_pane) == (True, False)
 
     tabs.close_active_pane()
-    assert only._is_active_pane is False
+    assert (only._in_split, only._is_active_pane) == (False, True)
 
 
 def test_splitting_a_browser_gives_another_browser(qtbot) -> None:
@@ -1610,12 +1609,12 @@ def test_split_panes_are_named_by_position_and_shell(qtbot) -> None:
     assert second.pane_label == "b:bash"
 
 
-def test_a_lone_pane_has_no_label(qtbot) -> None:
-    """The tab already names it, so a label would just repeat the tab."""
+def test_a_lone_pane_is_named_too(qtbot) -> None:
     tabs = make_tabs(qtbot)
     only = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
 
-    assert only.pane_label == ""
+    assert only.pane_label == "a:bash"
+    assert only._is_active_pane is True
 
 
 def test_pane_numbers_follow_screen_position_after_a_move(qtbot) -> None:
@@ -1718,9 +1717,9 @@ def test_the_name_strip_is_at_the_bottom_by_default(qtbot) -> None:
         Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
     )
 
-    split = first.layout().contentsMargins()
-    assert split.bottom() > alone.bottom()
-    assert split.top() == alone.top()
+    assert alone.bottom() > alone.top()
+    # So splitting does not take a row off the terminal to make room for it.
+    assert first.layout().contentsMargins() == alone
 
 
 def test_the_name_strip_moves_to_the_top_when_preferred(qtbot, tmp_path: Path) -> None:

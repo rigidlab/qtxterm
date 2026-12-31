@@ -163,9 +163,7 @@ class PreferencesDialog(QDialog):
         self._pane_label_combo.setCurrentIndex(
             max(self._pane_label_combo.findData(store.current.pane_label_position), 0)
         )
-        self._pane_label_combo.setToolTip(
-            "Where each pane of a split tab shows its name."
-        )
+        self._pane_label_combo.setToolTip("Where each pane shows its name.")
         form.addRow("Pane names", self._pane_label_combo)
 
         self._pane_prefix_combo = QComboBox()

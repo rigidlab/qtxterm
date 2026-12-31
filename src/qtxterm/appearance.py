@@ -42,7 +42,7 @@ MIN_BACKGROUND_OPACITY = 0
 MAX_BACKGROUND_OPACITY = 100
 DEFAULT_BACKGROUND_OPACITY = 30
 
-# Where a split pane shows its name. Bottom by default, so the first line
+# Where a pane shows its name. Bottom by default, so the first line
 # of every pane sits level with its neighbours' and the name reads like a
 # status line rather than a window title.
 PANE_LABEL_TOP = "top"

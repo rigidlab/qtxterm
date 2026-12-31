@@ -150,6 +150,8 @@ class PaneDrag(QObject):
         if pos.y() < bar.geometry().bottom():
             index = bar.tabAt(bar.mapFrom(tabs, pos))
             if index == -1:
+                if len(tabs.panes_in_current_tab()) == 1:
+                    return None  # It already has a tab of its own.
                 strip = QRect(0, 0, tabs.width(), bar.height())
                 strip.setLeft(min(bar.geometry().right(), tabs.width() - 90))
                 return Drop(strip, "New tab", lambda: tabs.move_pane_to_new_tab(pane))

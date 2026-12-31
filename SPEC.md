@@ -407,7 +407,8 @@ status` to the wrong terminal with no error. Everything else about splitting
       the tree doesn't accumulate pointless single-child splitters.
 - [x] Active-pane outline, painted in `TerminalWidget.paintEvent` rather than
       styled - a `QWebEngineView`'s native surface ignores a stylesheet border
-      on its parent. Shown only when a tab has more than one pane.
+      on its parent. Shown only when a tab has more than one pane; the name
+      strip is on every pane, so a lone one has its x, rename and drag too.
 - [x] Right-click Split Right / Split Down / Close Pane, plus `Alt+Shift+=`,
       `Alt+Shift+-`, `Alt+Shift+W`. Alt+Shift follows Windows Terminal:
       shells and TUIs rarely bind those, unlike Ctrl+Shift.
@@ -550,7 +551,7 @@ themes.
       the splitter gap separated them. Every pane in a split now gets one,
       from the same `frame_color()` the tab strip and content edge use - so
       the three can't drift apart - while the focused pane keeps the accent.
-      A pane alone in its tab still draws nothing: the tab already outlines
+      A pane alone in its tab still draws no frame: the tab already outlines
       it, and a second box inside the first is noise. `set_pane_state(in_split,
       active)` carries both facts, replacing a single flag that conflated
       them.

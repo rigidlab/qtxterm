@@ -101,14 +101,13 @@ highlight colour whenever a tab has more than one. That outline matters:
 sidebar buttons, the Command menu and Selection Actions all go to the active
 pane, so it answers "where will this land?".
 
-In a split, every pane shows a name along its bottom edge: a letter,
+Every pane shows a name along its bottom edge: a letter,
 counted left to right and top to bottom, then its shell or, for a browser,
 its site (`a:pwsh`, `b:example.com`). The active pane's name is bold and in the highlight colour.
 Double-click a name, or use **Pane → Rename...**, to call a pane something
 more useful, like `b:server`. Leave the name blank to go back to the shell
 name. A pane keeps its name when you move it, even into a new tab, while its
-letter always follows where it sits now. A pane alone in a tab shows no
-name, since the tab already says what it is. To put the names along the top
+letter always follows where it sits now. To put the names along the top
 instead, change **Pane names** in Preferences; to number panes from 0 like
 the tabs (`0:pwsh`, `1:bash`) rather than lettering them, change **Pane
 prefix**.
@@ -131,9 +130,9 @@ neighbour in that direction, the same way `Alt` and an arrow moves between
 them. **Pane → Move Left**, **Right**, **Up** and **Down** do the same.
 
 **Pane → Move to Tab** sends the pane to another open tab, and **Move to New
-Tab** pulls it out into its own. A pane alone in its tab has no name to drag,
-so Move to Tab is how you join two tabs into one: a browser tab and the
-terminal it belongs with, say.
+Tab** pulls it out into its own. Moving the only pane of a tab into another
+joins the two tabs into one: a browser tab and the terminal it belongs with,
+say.
 
 `Alt+Shift+PgDown` and `Alt+Shift+PgUp` move the active pane to the next or
 previous tab, and you go with it. Like `Ctrl+Tab`, they wrap around at either

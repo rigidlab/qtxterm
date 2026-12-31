@@ -426,7 +426,14 @@ def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
 
     assert enabled() == set()
     terminal(tabs)
-    alone = {"Split Right", "Split Down", "Browser Right", "Browser Down", "Close"}
+    alone = {
+        "Split Right",
+        "Split Down",
+        "Browser Right",
+        "Browser Down",
+        "Rename...",
+        "Close",
+    }
     assert enabled() == alone
 
     tabs.split_active(kind=PANE_BROWSER, url="about:blank")
@@ -500,12 +507,28 @@ def test_sliding_off_the_x_does_not_close(tabs, qtbot) -> None:
     assert panes(tabs) == [first, second]
 
 
-def test_there_is_no_x_on_a_pane_alone_in_its_tab(tabs, qtbot) -> None:
-    """The tab has one, and there is no strip to put it in."""
-    only = terminal(tabs)
-    click(only, QPoint(only.width() - 5, only.height() - 5))
-    qtbot.wait(50)
-    assert panes(tabs) == [only]
+def test_a_pane_alone_in_its_tab_has_an_x_too(tabs, qtbot) -> None:
+    only, other = terminal(tabs), terminal(tabs)
+    tabs.setCurrentIndex(0)
+    click(only, only._close_rect().center().toPoint())
+    qtbot.waitUntil(lambda: tabs.count() == 1, timeout=1000)
+    assert panes(tabs) == [other]
+
+
+def test_dragging_a_lone_pane_joins_it_to_another_tab(tabs, qtbot) -> None:
+    moved, target = terminal(tabs), terminal(tabs)
+    tabs.setCurrentIndex(0)
+    bar = tabs.tabBar()
+
+    # It has a tab of its own already, so that is not offered.
+    beside = QPoint(tabs.width() - 100, bar.height() // 2)
+    assert tabs._pane_drag.drop_at(moved, beside) is None
+    drag(tabs, moved, beside)
+    assert tabs.count() == 2
+
+    drag(tabs, moved, bar.mapTo(tabs, bar.tabRect(1).center()))
+    assert tabs.count() == 1
+    assert panes(tabs) == [target, moved]
 
 
 def grid(tabs, qtbot, columns_first: bool) -> list[list]:
