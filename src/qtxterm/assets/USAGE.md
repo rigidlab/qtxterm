@@ -169,10 +169,6 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Next tab | `Ctrl+Tab` | `Ctrl+Tab` or `Cmd+Shift+]` |
 | Previous tab | `Ctrl+Shift+Tab` | `Ctrl+Shift+Tab` or `Cmd+Shift+[` |
 | Go to tab 0-8, or the last with 9 | `Alt+0`..`Alt+9` or `Ctrl+Alt+0`..`9` | `Cmd+Opt+0`, `Cmd+1`..`Cmd+9` |
-
-Where two chords are listed they both work on purpose. `Alt+1` is GNOME
-Terminal's and `Ctrl+Alt+1` is Windows Terminal's, and people arrive with
-one or the other already in their fingers.
 | Find | `Ctrl+Shift+F` | `Cmd+F` |
 | Copy | `Ctrl+Shift+C` or `Ctrl+Insert` | `Cmd+C` |
 | Paste | `Ctrl+Shift+V` or `Shift+Insert` | `Cmd+V` |
@@ -187,6 +183,10 @@ one or the other already in their fingers.
 | Move the pane to the next / previous tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp` | `Cmd+Opt+Shift+PgDown` / `Cmd+Opt+Shift+PgUp` |
 | Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
+
+Where two chords are listed they both work on purpose. `Alt+1` is GNOME
+Terminal's and `Ctrl+Alt+1` is Windows Terminal's, and people arrive with
+one or the other already in their fingers.
 
 On Windows and Linux the splits have a second pair, `Ctrl+Shift+|` for right
 and `Ctrl+Shift+_` for down, which read as what they do - a vertical bar for

@@ -77,6 +77,12 @@ def test_the_guide_renders_without_escaping_artefacts(rendered) -> None:
     assert "&#" not in rendered
 
 
+def test_no_table_row_is_left_outside_its_table(rendered) -> None:
+    """Prose between two rows ends the table, and the rest run on from the
+    prose as raw text. One pipe is fine: the split chord has one."""
+    assert not [line for line in rendered.splitlines() if line.count("|") > 2]
+
+
 def test_the_guide_uses_plain_dashes(source) -> None:
     """Matching SPEC.md and README.md, which carry none."""
     assert "\u2014" not in source
