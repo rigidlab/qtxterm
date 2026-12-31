@@ -135,7 +135,8 @@ def test_waiting_for_a_server_shows_it_once_it_starts(qtbot, monkeypatch) -> Non
     thread.start()
     try:
         qtbot.waitUntil(lambda: widget._view.title() == "server is up", timeout=10000)
-        assert widget._retries_left == 0
+        # The title can arrive just before the load counts as finished.
+        qtbot.waitUntil(lambda: widget._retries_left == 0, timeout=10000)
     finally:
         server.shutdown()
         server.server_close()
