@@ -342,6 +342,22 @@ def test_the_pane_left_in_a_nested_split_takes_all_its_space(
     assert_fills_the_tab(tabs)
 
 
+@pytest.mark.parametrize("vertical", [False, True])
+def test_a_split_within_a_split_shares_in_a_resize(tabs, qtbot, vertical) -> None:
+    """One side used to take the whole change, down to nothing."""
+    outer, inner = (STACKED, SIDE_BY_SIDE) if vertical else (SIDE_BY_SIDE, STACKED)
+    a = tab(tabs, "a")
+    split(tabs, qtbot, "b", outer)
+    split(tabs, qtbot, "c", inner)
+
+    for size in ((600, 400), (1200, 800), (1000, 640)):
+        tabs.resize(*size)
+        qtbot.wait(20)
+        first, second = tabs.currentWidget().sizes()
+        assert first == pytest.approx(second, abs=4)
+    assert a.isVisible()
+
+
 def test_the_last_pane_in_view_cannot_be_minimized(tabs, qtbot) -> None:
     a = tab(tabs, "a")
     assert tabs.minimize_pane() is False

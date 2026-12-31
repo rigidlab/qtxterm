@@ -20,6 +20,12 @@ class PaneSplitter(QSplitter):
         super().__init__(orientation)
         # Panes start even; without this a new one can open at zero width.
         self.setChildrenCollapsible(False)
+        # Within another splitter, take a part in its resizing as panes do. Qt's
+        # default of 0 would leave the whole change to the panes beside it.
+        policy = self.sizePolicy()
+        policy.setHorizontalStretch(1)
+        policy.setVerticalStretch(1)
+        self.setSizePolicy(policy)
         self._shares: dict[QWidget, float] = {}
         # Whether sizes are still to be shared out, once it is on show.
         self._is_due = False
