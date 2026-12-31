@@ -26,7 +26,7 @@ from qtxterm.presets import (
     in_category,
 )
 from qtxterm.selection_actions import run_selection_action
-from qtxterm.terminal_tabs import TerminalTabWidget
+from qtxterm.terminal_tabs import PANE_BROWSER, TerminalTabWidget
 
 # Long enough to recognise what you highlighted, short enough not to turn the
 # menu into a text dump.
@@ -282,6 +282,14 @@ class TerminalContextMenu(QMenu):
         self._split_down_action = menu.addAction("Split Down")
         self._split_down_action.triggered.connect(
             lambda: self._tabs.split_active(Qt.Orientation.Vertical)
+        )
+        menu.addAction("Browser Right").triggered.connect(
+            lambda: self._tabs.split_active(
+                Qt.Orientation.Horizontal, kind=PANE_BROWSER
+            )
+        )
+        menu.addAction("Browser Down").triggered.connect(
+            lambda: self._tabs.split_active(Qt.Orientation.Vertical, kind=PANE_BROWSER)
         )
         menu.addSeparator()
 

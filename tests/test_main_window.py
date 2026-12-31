@@ -11,7 +11,7 @@ import os
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QDockWidget
 
 from conftest import FakePtySession
@@ -373,3 +373,33 @@ def test_the_status_bar_follows_a_rename(qtbot, tmp_path: Path) -> None:
     window.rename_instance("feeds")
 
     assert window._cron_status.text().startswith("Cron (feeds): ")
+
+
+def test_file_menu_splits_the_active_pane_with_either_kind(
+    qtbot, tmp_path: Path, monkeypatch
+) -> None:
+    """The only menu route from a browser pane, whose right-click menu is the
+    web page's own."""
+    window = MainWindow(settings=make_settings(tmp_path))
+    qtbot.addWidget(window)
+    window._file_menu.aboutToShow.emit()
+    assert window._new_pane_menu.isEnabled() is False
+
+    window._tabs.new_browser_tab(url="about:blank")
+    window._file_menu.aboutToShow.emit()
+    assert window._new_pane_menu.isEnabled() is True
+
+    calls = []
+    monkeypatch.setattr(
+        window._tabs, "split_active", lambda o, kind: calls.append((o, kind))
+    )
+    for action in window._new_pane_menu.actions():
+        action.trigger()
+
+    right, down = Qt.Orientation.Horizontal, Qt.Orientation.Vertical
+    assert calls == [
+        (right, "terminal"),
+        (down, "terminal"),
+        (right, "browser"),
+        (down, "browser"),
+    ]

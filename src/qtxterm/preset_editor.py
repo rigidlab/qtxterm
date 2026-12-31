@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -26,6 +27,7 @@ from qtxterm.presets import (
     KIND_URL,
     MACRO_STEP_SEPARATOR,
     SELECTION_PLACEHOLDER,
+    STEP_BROWSER,
     STEP_DOWN,
     STEP_RIGHT,
     Preset,
@@ -79,11 +81,30 @@ _STEP_BUTTONS = [
         "Run the lines below this in a pane under the previous one",
     ),
 ]
+_BROWSER_STEP_BUTTONS = [
+    (
+        "New Tab",
+        f"{MACRO_STEP_SEPARATOR} {STEP_BROWSER}",
+        "Open the address below this in a new browser tab",
+    ),
+    (
+        "Split Right",
+        f"{MACRO_STEP_SEPARATOR} {STEP_BROWSER} {STEP_RIGHT}",
+        "Open the address below this in a browser pane beside the previous one",
+    ),
+    (
+        "Split Down",
+        f"{MACRO_STEP_SEPARATOR} {STEP_BROWSER} {STEP_DOWN}",
+        "Open the address below this in a browser pane under the previous one",
+    ),
+]
 
 _MACRO_HINT = (
     f"A <b>{MACRO_STEP_SEPARATOR}</b> line splits the macro into steps, each "
-    "opening its own terminal - add one with the buttons above. Without any, "
-    "the whole macro runs in a single new tab."
+    "opening its own terminal or browser - add one with the buttons above. "
+    "Under a browser step, put the address to open, such as "
+    "<b>localhost:3000</b>. Without any steps, the whole macro runs in a "
+    "single new tab."
 )
 
 _KIND_HINTS = {
@@ -229,15 +250,23 @@ class PresetEditorDialog(QDialog):
         instead of a pane. A button can't misspell it.
         """
         container = QWidget()
-        row = QHBoxLayout(container)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(QLabel("Add step:"))
-        for label, token, tooltip in _STEP_BUTTONS:
-            button = QPushButton(label)
-            button.setToolTip(tooltip)
-            button.clicked.connect(lambda _checked=False, t=token: self._insert_step(t))
-            row.addWidget(button)
-        row.addStretch()
+        grid = QGridLayout(container)
+        grid.setContentsMargins(0, 0, 0, 0)
+        for row, (title, buttons) in enumerate(
+            (
+                ("Add terminal step:", _STEP_BUTTONS),
+                ("Add browser step:", _BROWSER_STEP_BUTTONS),
+            )
+        ):
+            grid.addWidget(QLabel(title), row, 0)
+            for column, (label, token, tooltip) in enumerate(buttons, start=1):
+                button = QPushButton(label)
+                button.setToolTip(tooltip)
+                button.clicked.connect(
+                    lambda _checked=False, t=token: self._insert_step(t)
+                )
+                grid.addWidget(button, row, column)
+        grid.setColumnStretch(len(_STEP_BUTTONS) + 1, 1)
         return container
 
     def _insert_step(self, token: str) -> None:

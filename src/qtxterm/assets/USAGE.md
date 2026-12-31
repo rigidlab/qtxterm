@@ -74,10 +74,16 @@ report their directory as it launches them - a shell it did not launch that
 way (a WSL distro, or anything you started yourself inside a pane) has
 nothing to report, and a split off it opens where a new tab would.
 
-Browser panes split too, and a split gives you **another pane of the same
-kind** - splitting a browser gives a browser, splitting a terminal gives a
-terminal. In a browser pane the shortcuts are the only route: right-clicking
-a web page shows Chromium's own menu, which you want for links and images.
+Browser panes split too, and a plain split gives you **another pane of the
+same kind** - splitting a browser gives a browser, splitting a terminal gives
+a terminal.
+
+**To mix the two in one tab** - a dev server beside the page it serves - use
+**File → New Pane** and pick **Terminal** or **Browser**, **Right** or
+**Down**. It splits the active pane, whichever kind that is. A terminal's
+right-click **Pane** menu has **Browser Right** and **Browser Down** as well.
+Right-clicking a web page shows Chromium's own menu, which you want for links
+and images, so in a browser pane use the File menu or the shortcuts.
 
 `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` move the keyboard between panes. They go by
 where panes actually sit on screen, not by the order they were created, so
@@ -94,8 +100,8 @@ sidebar buttons, the Command menu and Selection Actions all go to the active
 pane, so it answers "where will this land?".
 
 In a split, every pane shows a name along its bottom edge: a letter,
-counted left to right and top to bottom, then its shell (`a:pwsh`,
-`b:bash`). The active pane's name is bold and in the highlight colour.
+counted left to right and top to bottom, then its shell or, for a browser,
+its site (`a:pwsh`, `b:example.com`). The active pane's name is bold and in the highlight colour.
 Double-click a name, or use **Pane → Rename...**, to call a pane something
 more useful, like `b:server`. Leave the name blank to go back to the shell
 name. A pane keeps its name when you move it, even into a new tab, while its
@@ -207,8 +213,9 @@ predict that, so rebind it to something free.
 
 **File → New Browser** opens a web page in a tab beside your terminals. Type
 in the address bar and press Enter: a full URL loads as-is, a bare host like
-`example.com` or `localhost:8080` gets `https://`, and anything else - words
-with spaces, say - becomes a search rather than a broken URL. The `←` `→` `⟳`
+`example.com` gets `https://`, this machine (`localhost:8080`, `127.0.0.1`)
+gets `http://` since that is what development servers speak, and anything
+else - words with spaces, say - becomes a search rather than a broken URL. The `←` `→` `⟳`
 buttons are back, forward, and reload.
 
 Browser tabs are labelled by host (`1:example.com`), with the page title in
@@ -246,6 +253,30 @@ Manage Commands..., Show Sidebar) - it doesn't list individual Commands.
 Show or hide the sidebar with **Commands → Show Sidebar**. Closing it from
 its own title-bar button works too - either way it just hides, and the menu
 item flips back to unchecked so you can bring it back.
+
+## Macros that open several panes
+
+A line starting with `---` splits a Macro into steps, each opening its own
+terminal or browser. This one starts a server, opens its page beside it, and
+runs the tests underneath the page:
+
+    npm run dev
+    --- browser right
+    localhost:3000
+    --- down
+    npm test
+
+| Line | Opens |
+|---|---|
+| `---` | A terminal in a new tab |
+| `--- right`, `--- down` | A terminal beside or under the previous step |
+| `--- browser` | A browser in a new tab |
+| `--- browser right`, `--- browser down` | A browser beside or under the previous step |
+
+The editor has a button for each. Under a browser step, put the address to
+open; several addresses open several browsers. If nothing answers yet, the
+page is tried again every second for a minute, which gives the server time to
+start. Typing another address stops that.
 
 ## Copy and paste
 

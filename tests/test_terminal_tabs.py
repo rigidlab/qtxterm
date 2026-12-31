@@ -5,17 +5,18 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QSettings, Qt
+import pytest
+from PySide6.QtCore import QPoint, QSettings, Qt, QUrl
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QSplitter
 
 from conftest import FakePtySession
-from qtxterm import shortcuts, terminal_tabs
+from qtxterm import shortcuts, terminal_tabs, terminal_widget
 from qtxterm.appearance import Appearance, AppearanceStore
 from qtxterm.browser_widget import BrowserWidget
 from qtxterm.pane import PANE_BORDER_WIDTH
 from qtxterm.pty_backend import default_shell
-from qtxterm.terminal_tabs import TerminalTabWidget
+from qtxterm.terminal_tabs import PANE_BROWSER, PANE_TERMINAL, TerminalTabWidget
 from qtxterm.terminal_widget import TerminalWidget, shell_short_name
 
 
@@ -687,6 +688,97 @@ def test_splitting_a_terminal_still_gives_a_terminal(qtbot) -> None:
     assert isinstance(second, TerminalWidget)
 
 
+def mixed_tab(qtbot) -> tuple[TerminalTabWidget, TerminalWidget, BrowserWidget]:
+    """A tab with a terminal on the left and a browser on the right."""
+    tabs = make_tabs(qtbot)
+    terminal = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
+    browser = tabs.split_active(kind=PANE_BROWSER, url="about:blank")
+    return tabs, terminal, browser
+
+
+def test_a_browser_can_be_split_off_a_terminal(qtbot) -> None:
+    tabs, terminal, browser = mixed_tab(qtbot)
+
+    assert isinstance(browser, BrowserWidget)
+    assert tabs.count() == 1
+    assert tabs._panes_in(tabs.widget(0)) == [terminal, browser]
+    assert tabs.active_pane() is browser
+    assert tabs.active_terminal() is None
+
+
+def test_a_terminal_can_be_split_off_a_browser(qtbot) -> None:
+    tabs = make_tabs(qtbot)
+    browser = tabs.new_browser_tab(url="about:blank")
+
+    terminal = tabs.split_active(
+        Qt.Orientation.Vertical, pty_session=FakePtySession(), kind=PANE_TERMINAL
+    )
+
+    assert isinstance(terminal, TerminalWidget)
+    assert tabs._panes_in(tabs.widget(0)) == [browser, terminal]
+    assert tabs.active_terminal() is terminal
+
+
+def test_a_browser_pane_is_labelled_by_its_site_without_renaming_the_tab(
+    qtbot,
+) -> None:
+    tabs, _terminal, browser = mixed_tab(qtbot)
+    assert browser.pane_label == "b:browser"
+
+    browser._on_url_changed(QUrl("https://example.com/page"))
+
+    assert browser.pane_label == "b:example.com"
+    assert tabs.tabText(0) == "0:bash"
+
+
+def test_a_tab_is_named_after_the_pane_left_in_it(qtbot) -> None:
+    tabs, terminal, browser = mixed_tab(qtbot)
+    browser._on_url_changed(QUrl("https://example.com/"))
+
+    tabs.close_pane(terminal)
+
+    assert tabs.widget(0) is browser
+    assert tabs.tabText(0) == "0:example.com"
+    # Its own tab now, so it goes on naming it as it navigates.
+    browser._on_url_changed(QUrl("https://example.org/"))
+    assert tabs.tabText(0) == "0:example.org"
+
+
+def test_a_tab_that_is_still_split_is_renamed_too(qtbot) -> None:
+    tabs, terminal, browser = mixed_tab(qtbot)
+    browser._on_url_changed(QUrl("https://example.com/"))
+    tabs.split_active(
+        shell="/bin/zsh", pty_session=FakePtySession(), kind=PANE_TERMINAL
+    )
+
+    tabs.close_pane(terminal)
+
+    assert len(tabs._panes_in(tabs.widget(0))) == 2
+    assert tabs.tabText(0) == "0:example.com"
+
+
+def test_a_renamed_tab_keeps_its_name_when_a_pane_leaves(qtbot) -> None:
+    tabs, terminal, _browser = mixed_tab(qtbot)
+    tabs.rename_tab(0, "work")
+
+    tabs.close_pane(terminal)
+
+    assert tabs.tabText(0) == "0:work"
+
+
+def test_a_browser_pane_moved_to_a_new_tab_names_that_tab(qtbot) -> None:
+    tabs, terminal, browser = mixed_tab(qtbot)
+    browser._on_url_changed(QUrl("https://example.com/"))
+
+    tabs.move_active_pane_to_new_tab()
+
+    assert [tabs.widget(i) for i in range(2)] == [terminal, browser]
+    assert tabs.tabText(0) == "0:bash"
+    assert tabs.tabText(1) == "1:example.com"
+    browser._on_url_changed(QUrl("https://example.org/"))
+    assert tabs.tabText(1) == "1:example.org"
+
+
 def test_a_focused_browser_pane_means_no_active_terminal(qtbot) -> None:
     """Commands must not run in a terminal you aren't looking at just because
     the focused pane can't take them."""
@@ -711,13 +803,14 @@ def test_closing_a_mixed_split_tab_shuts_down_both_kinds(qtbot) -> None:
     tabs = make_tabs(qtbot)
     pty = FakePtySession()
     tabs.new_tab(shell="/bin/bash", pty_session=pty)
-    browser = tabs.split_active(Qt.Orientation.Horizontal)
+    browser = tabs.split_active(kind=PANE_BROWSER, url="about:blank")
     stopped = []
     browser.shutdown = lambda: stopped.append(True)
 
     tabs.close_tab_at(0)
 
     assert pty.closed is True
+    assert stopped == [True]
 
 
 def test_a_browser_pane_can_be_closed_and_moved(qtbot) -> None:
@@ -870,6 +963,49 @@ def test_run_macro_splits_instead_of_opening_a_tab(qtbot) -> None:
     assert len(opened) == 3
     assert tabs.count() == 1  # all three share one tab
     assert len(tabs._panes_in(tabs.widget(0))) == 3
+
+
+@pytest.fixture
+def fake_shells(monkeypatch) -> None:
+    """Keep run_macro(), which takes no PtySession, from starting real shells.
+
+    One left running reports its output into whichever test comes next.
+    """
+    monkeypatch.setattr(terminal_widget, "create_pty_session", FakePtySession)
+
+
+def test_run_macro_opens_browsers_beside_terminals(qtbot, fake_shells) -> None:
+    tabs = make_tabs(qtbot)
+
+    opened = tabs.run_macro(
+        ["dev", "--- browser right", "about:blank", "--- down", "tests"]
+        + ["--- browser", "about:blank"]
+    )
+
+    dev, page, tests, page_tab = opened
+    assert [type(pane) for pane in opened] == [
+        TerminalWidget,
+        BrowserWidget,
+        TerminalWidget,
+        BrowserWidget,
+    ]
+    assert tabs._panes_in(tabs.widget(0)) == [dev, page, tests]
+    assert tabs.widget(1) is page_tab
+
+
+def test_run_macro_waits_for_the_pages_it_opens(
+    qtbot, monkeypatch, fake_shells
+) -> None:
+    """The server is usually started by the same Macro, so it is not up yet."""
+    tabs = make_tabs(qtbot)
+    waited = []
+    monkeypatch.setattr(
+        BrowserWidget, "wait_for_server", lambda self: waited.append(self)
+    )
+
+    opened = tabs.run_macro(["dev", "--- browser right", "about:blank"])
+
+    assert waited == [opened[1]]
 
 
 def test_run_macro_mixes_tabs_and_panes(qtbot) -> None:

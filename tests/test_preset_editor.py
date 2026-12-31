@@ -347,17 +347,18 @@ def test_what_the_buttons_insert_is_what_the_parser_understands(
     cursor.movePosition(cursor.MoveOperation.End)
     dialog._lines_edit.setTextCursor(cursor)
 
-    for _label, token, _tip in preset_editor._STEP_BUTTONS:
+    buttons = preset_editor._STEP_BUTTONS + preset_editor._BROWSER_STEP_BUTTONS
+    for _label, token, _tip in buttons:
         dialog._insert_step(token)
         dialog._lines_edit.insertPlainText(f"step for {token}")
 
     steps = macro_steps(dialog._lines_edit.toPlainText().splitlines())
 
-    assert [step.placement for step in steps] == [
-        STEP_TAB,
-        STEP_TAB,
-        STEP_RIGHT,
-        STEP_DOWN,
+    placements = [STEP_TAB, STEP_RIGHT, STEP_DOWN]
+    assert [(step.placement, step.browser) for step in steps] == [
+        (STEP_TAB, False),
+        *((placement, False) for placement in placements),
+        *((placement, True) for placement in placements),
     ]
 
 

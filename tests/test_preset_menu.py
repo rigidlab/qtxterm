@@ -359,6 +359,8 @@ def test_pane_submenu_holds_every_pane_action(qtbot, tmp_path: Path):
     assert texts == [
         "Split Right",
         "Split Down",
+        "Browser Right",
+        "Browser Down",
         "Move Left",
         "Move Right",
         "Move to New Tab",

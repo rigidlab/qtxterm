@@ -31,6 +31,10 @@ from qtxterm.pty_backend import PtySession, default_shell
 from qtxterm.shell_prefs import ShellPreferenceStore
 from qtxterm.terminal_widget import TerminalWidget, shell_short_name
 
+# What split_active() can put in a new pane.
+PANE_TERMINAL = "terminal"
+PANE_BROWSER = "browser"
+
 
 class TerminalTabWidget(QTabWidget):
     """Tab container for TerminalWidgets, labelled tmux-style "{index}:{shell}".
@@ -227,16 +231,22 @@ class TerminalTabWidget(QTabWidget):
 
     def new_browser_tab(self, url: str | None = None) -> BrowserWidget:
         """Open a web page in a tab alongside the terminals."""
+        return self._add_tab(self._make_browser(url))
+
+    def _make_browser(self, url: str | None = None) -> BrowserWidget:
         widget = BrowserWidget(url=url)
         # Unlike a terminal, a browser tab's live title is worth showing: the
         # host is short and is exactly what identifies the tab, where a
         # shell's OSC title was a full path. The page title goes in the
         # tooltip.
+        #
+        # Connected for panes as well as tabs, since a pane can become a tab
+        # later. Both slots ignore a browser that is only part of its tab.
         widget.host_changed.connect(lambda host, w=widget: self._set_tab_title(w, host))
         widget.title_changed.connect(
             lambda title, w=widget: self._update_tab_tooltip(w, title)
         )
-        return self._add_tab(widget)
+        return widget
 
     def _add_tab(self, widget):
         self._auto_titles[widget] = widget.default_title
@@ -374,22 +384,23 @@ class TerminalTabWidget(QTabWidget):
             self.setCurrentIndex(index)
         self._renumber()
 
-    def _clone_kind_of(
+    def _pane_beside(
         self,
         pane: PaneWidget,
+        kind: str | None = None,
         shell: str | list[str] | None = None,
         pty_session: PtySession | None = None,
+        url: str | None = None,
     ) -> PaneWidget:
-        """A fresh pane of the same kind as `pane`.
+        """A fresh pane to put next to `pane`.
 
-        Splitting means "another one of these": splitting a browser gives a
-        browser, splitting a terminal gives a terminal. A browser pane is
-        deliberately not wired to the tab title the way a browser *tab* is -
-        only a tab's root widget names the tab, so a pane renaming it would
-        be writing to a key nothing reads.
+        With no `kind`, splitting means "another one of these": splitting a
+        browser gives a browser, splitting a terminal gives a terminal.
         """
-        if isinstance(pane, BrowserWidget):
-            return BrowserWidget()
+        if kind is None:
+            kind = PANE_BROWSER if isinstance(pane, BrowserWidget) else PANE_TERMINAL
+        if kind == PANE_BROWSER:
+            return self._make_browser(url)
         # Splitting is "another one of these, here": the new pane starts in
         # the directory the old one is in, the way a split does in tmux or
         # Windows Terminal. Only shells that report their directory (see
@@ -403,8 +414,13 @@ class TerminalTabWidget(QTabWidget):
         orientation: Qt.Orientation = Qt.Orientation.Horizontal,
         shell: str | list[str] | None = None,
         pty_session: PtySession | None = None,
+        kind: str | None = None,
+        url: str | None = None,
     ) -> PaneWidget | None:
         """Split the focused pane in two, returning the new pane.
+
+        `kind` is PANE_TERMINAL or PANE_BROWSER, so a tab can mix the two;
+        left out, the new pane is the same kind as the one being split.
 
         Horizontal puts the panes side by side, vertical stacks them - the
         orientation names the divider's axis of arrangement, matching
@@ -418,7 +434,7 @@ class TerminalTabWidget(QTabWidget):
         if index == -1:
             return None
 
-        new_terminal = self._clone_kind_of(terminal, shell, pty_session)
+        new_terminal = self._pane_beside(terminal, kind, shell, pty_session, url)
         splitter = QSplitter(orientation)
         # Panes start even; without this the new one can open at zero width.
         splitter.setChildrenCollapsible(False)
@@ -613,6 +629,8 @@ class TerminalTabWidget(QTabWidget):
                 if s.count() == 1
             ]
             if not stale:
+                # The tab may still carry the name of the pane that left.
+                self._set_tab_title(root, self._panes_in(root)[0].default_title)
                 return
             splitter = stale[0]
             survivor = splitter.widget(0)
@@ -701,7 +719,7 @@ class TerminalTabWidget(QTabWidget):
 
     def run_macro(
         self, lines: list[str], shell: str | list[str] | None = None
-    ) -> list[TerminalWidget]:
+    ) -> list[PaneWidget]:
         """Run a Macro, which may lay itself out across tabs and panes.
 
         The first step always opens a tab; each later step opens a tab of its
@@ -712,21 +730,37 @@ class TerminalTabWidget(QTabWidget):
         Splits chain off the pane just created rather than the tab's first
         one - "right then down" gives a column beside the original, which is
         what reading it top to bottom suggests.
+
+        A browser step opens a page instead of a shell, and waits for it to
+        come up, since the usual reason for one is a server the same Macro
+        has only just started.
         """
-        opened: list[TerminalWidget] = []
+        opened: list[PaneWidget] = []
         for step in macro_steps(lines):
+            url = step.lines[0] if step.browser else None
             if step.placement == STEP_TAB or not opened:
-                widget = self.run_in_new_tab(shell, step.lines)
+                if step.browser:
+                    widget = self.new_browser_tab(url)
+                else:
+                    widget = self.run_in_new_tab(shell, step.lines)
             else:
                 orientation = (
                     Qt.Orientation.Horizontal
                     if step.placement == STEP_RIGHT
                     else Qt.Orientation.Vertical
                 )
-                widget = self.split_active(orientation, shell=shell)
+                widget = self.split_active(
+                    orientation,
+                    shell=shell,
+                    kind=PANE_BROWSER if step.browser else PANE_TERMINAL,
+                    url=url,
+                )
                 if widget is None:
                     continue
-                self._feed_when_ready(widget, step.lines)
+                if not step.browser:
+                    self._feed_when_ready(widget, step.lines)
+            if step.browser:
+                widget.wait_for_server()
             opened.append(widget)
         return opened
 
@@ -956,7 +990,12 @@ class TerminalTabWidget(QTabWidget):
             terminal.show_find()
 
     def _set_tab_title(self, widget, title: str) -> None:
-        """Update the automatic name. A user rename still wins over it."""
+        """Update the automatic name. A user rename still wins over it.
+
+        Ignored for a pane in a split: only a tab's root widget names it.
+        """
+        if self.indexOf(widget) == -1:
+            return
         self._auto_titles[widget] = title
         self._renumber()
 

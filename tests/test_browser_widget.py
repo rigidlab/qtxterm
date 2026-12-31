@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
 from PySide6.QtCore import QUrl
 
+from qtxterm import browser_widget
 from qtxterm.browser_widget import SEARCH_URL, BrowserWidget, normalize_url
 
 
@@ -24,8 +28,28 @@ def test_bare_hosts_get_https() -> None:
 
 
 def test_localhost_is_treated_as_a_host_despite_having_no_dot() -> None:
-    assert normalize_url("localhost") == "https://localhost"
-    assert normalize_url("localhost:8080") == "https://localhost:8080"
+    assert normalize_url("localhost") == "http://localhost"
+    assert normalize_url("localhost:8080") == "http://localhost:8080"
+
+
+def test_this_machine_gets_http() -> None:
+    """Development servers rarely speak TLS."""
+    for text in (
+        "LOCALHOST:3000",
+        "localhost/docs",
+        "localhost:3000/a?b=c#d",
+        "app.localhost:3000",
+        "127.0.0.1:8000",
+        "0.0.0.0:8000/x",
+        "[::1]:3000",
+    ):
+        assert normalize_url(text) == f"http://{text}"
+
+
+def test_only_this_machine_gets_http() -> None:
+    for text in ("localhost.example.com", "notlocalhost.com", "192.168.1.5:3000"):
+        assert normalize_url(text) == f"https://{text}"
+    assert normalize_url("localhost refused").startswith("https://duckduckgo.com")
 
 
 def test_words_become_a_search_rather_than_a_broken_url() -> None:
@@ -76,3 +100,70 @@ def test_widget_offers_the_contract_the_tab_widget_expects(qtbot) -> None:
     assert widget.default_title == "browser"
     widget.apply_appearance(None)
     widget.shutdown()
+
+
+class _Page(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.end_headers()
+        self.wfile.write(b"<title>server is up</title>")
+
+    def log_message(self, *_args) -> None:
+        pass
+
+
+def _failed_loads(widget) -> list[bool]:
+    failed = []
+    widget._view.loadFinished.connect(lambda ok: ok or failed.append(True))
+    return failed
+
+
+def test_waiting_for_a_server_shows_it_once_it_starts(qtbot, monkeypatch) -> None:
+    monkeypatch.setattr(browser_widget, "RETRY_INTERVAL_MS", 100)
+    # Bound but not listening: the port is ours, and connecting is refused.
+    server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
+    server.server_bind()
+    widget = BrowserWidget(url=f"127.0.0.1:{server.server_port}")
+    qtbot.addWidget(widget)
+    widget.wait_for_server()
+    failed = _failed_loads(widget)
+    qtbot.waitUntil(lambda: len(failed) >= 2, timeout=10000)
+
+    server.server_activate()
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        qtbot.waitUntil(lambda: widget._view.title() == "server is up", timeout=10000)
+        assert widget._retries_left == 0
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def test_an_ordinary_page_is_not_retried(qtbot, monkeypatch) -> None:
+    monkeypatch.setattr(browser_widget, "RETRY_INTERVAL_MS", 50)
+    server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
+    server.server_bind()
+    try:
+        widget = BrowserWidget(url=f"127.0.0.1:{server.server_port}")
+        qtbot.addWidget(widget)
+        failed = _failed_loads(widget)
+        qtbot.waitUntil(lambda: bool(failed), timeout=10000)
+        qtbot.wait(500)
+        assert len(failed) == 1
+    finally:
+        server.server_close()
+
+
+def test_going_somewhere_else_stops_the_waiting(qtbot) -> None:
+    widget = BrowserWidget(url="about:blank")
+    qtbot.addWidget(widget)
+    widget.wait_for_server()
+    widget._retry_timer.start()
+
+    widget.load("about:blank")
+
+    assert widget._retries_left == 0
+    assert widget._retry_timer.isActive() is False

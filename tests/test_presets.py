@@ -149,3 +149,40 @@ def test_a_separator_needs_to_be_the_whole_line() -> None:
 
     assert len(steps) == 1
     assert steps[0].lines == ["echo ---", "git log --- graph"]
+
+
+def test_a_browser_step_carries_its_address_and_place() -> None:
+    steps = macro_steps(
+        ["npm run dev", "--- browser right", "localhost:3000", "--- down", "npm test"]
+    )
+
+    assert [(s.placement, s.browser, s.lines) for s in steps] == [
+        ("tab", False, ["npm run dev"]),
+        ("right", True, ["localhost:3000"]),
+        ("down", False, ["npm test"]),
+    ]
+
+
+def test_browser_step_words_can_come_in_either_order_or_alone() -> None:
+    steps = macro_steps(["a", "--- down browser", "b", "--- Browser", "c"])
+
+    assert [(s.placement, s.browser) for s in steps] == [
+        ("tab", False),
+        ("down", True),
+        ("tab", True),
+    ]
+
+
+def test_a_macro_can_start_with_a_browser() -> None:
+    steps = macro_steps(["--- browser right", "example.com"])
+
+    assert [(s.placement, s.browser) for s in steps] == [("tab", True)]
+
+
+def test_each_address_in_a_browser_step_gets_its_own_browser() -> None:
+    steps = macro_steps(["a", "--- browser right", "one.com", "two.com"])
+
+    assert [(s.placement, s.lines) for s in steps[1:]] == [
+        ("right", ["one.com"]),
+        ("right", ["two.com"]),
+    ]

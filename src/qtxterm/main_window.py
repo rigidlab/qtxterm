@@ -44,7 +44,7 @@ from qtxterm.qt_theme import apply_qt_theme
 from qtxterm.shell_prefs import ShellPreferenceStore
 from qtxterm.shells import known_shells
 from qtxterm.sidebar import CommandSidebar
-from qtxterm.terminal_tabs import TerminalTabWidget
+from qtxterm.terminal_tabs import PANE_BROWSER, PANE_TERMINAL, TerminalTabWidget
 from qtxterm.webengine import prepare_window
 from qtxterm.window_state import make_settings
 
@@ -291,6 +291,25 @@ class MainWindow(QMainWindow):
         self._file_menu.addSeparator()
         browser_action = self._file_menu.addAction("New Browser")
         browser_action.triggered.connect(lambda: self._tabs.new_browser_tab())
+
+        # In the menu bar as well as the terminal's right-click menu, because
+        # right-clicking a browser pane shows the web page's own menu.
+        self._new_pane_menu = self._file_menu.addMenu("New Pane")
+        for label, kind, orientation in (
+            ("Terminal Right", PANE_TERMINAL, Qt.Orientation.Horizontal),
+            ("Terminal Down", PANE_TERMINAL, Qt.Orientation.Vertical),
+            ("Browser Right", PANE_BROWSER, Qt.Orientation.Horizontal),
+            ("Browser Down", PANE_BROWSER, Qt.Orientation.Vertical),
+        ):
+            self._new_pane_menu.addAction(label).triggered.connect(
+                lambda checked=False, k=kind, o=orientation: self._tabs.split_active(
+                    o, kind=k
+                )
+            )
+        # A pane is split off an existing one, so there has to be one.
+        self._file_menu.aboutToShow.connect(
+            lambda: self._new_pane_menu.setEnabled(self._tabs.count() > 0)
+        )
 
         self._file_menu.addSeparator()
         shortcuts_action = self._file_menu.addAction("Keyboard Shortcuts...")

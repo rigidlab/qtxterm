@@ -31,19 +31,30 @@ SELECTION_PLACEHOLDER = "{selection}"
 #     --- down
 #     git status
 #
+# Adding "browser" makes the step a web page, its line the address:
+#
+#     npm run dev
+#     --- browser right
+#     localhost:3000
+#
 MACRO_STEP_SEPARATOR = "---"
 STEP_TAB = "tab"
 STEP_RIGHT = "right"
 STEP_DOWN = "down"
+STEP_BROWSER = "browser"
 _STEP_PLACEMENTS = {STEP_TAB, STEP_RIGHT, STEP_DOWN}
 
 
 @dataclasses.dataclass(frozen=True)
 class MacroStep:
-    """One terminal's worth of a Macro, and where it opens."""
+    """One pane's worth of a Macro, and where it opens.
+
+    A browser step holds exactly one line, the address to open.
+    """
 
     lines: list[str]
     placement: str = STEP_TAB
+    browser: bool = False
 
 
 def macro_steps(lines: list[str]) -> list[MacroStep]:
@@ -56,13 +67,19 @@ def macro_steps(lines: list[str]) -> list[MacroStep]:
     step has nowhere to be relative to, so it always opens a tab. An
     unrecognised word falls back to a tab rather than refusing to run: a
     typo should cost you a pane arrangement, not the whole macro.
+
+    Several addresses under one browser separator are several browser steps,
+    each placed the same way.
     """
     steps: list[MacroStep] = []
     current: list[str] = []
     placement = STEP_TAB
+    browser = False
 
     def flush() -> None:
-        if current:
+        if browser:
+            steps.extend(MacroStep([url], placement, True) for url in current)
+        elif current:
             steps.append(MacroStep(list(current), placement))
         current.clear()
 
@@ -72,14 +89,16 @@ def macro_steps(lines: list[str]) -> list[MacroStep]:
             MACRO_STEP_SEPARATOR + " "
         ):
             flush()
-            word = stripped[len(MACRO_STEP_SEPARATOR) :].strip().lower()
-            placement = word if word in _STEP_PLACEMENTS else STEP_TAB
+            words = stripped[len(MACRO_STEP_SEPARATOR) :].lower().split()
+            browser = STEP_BROWSER in words
+            where = " ".join(word for word in words if word != STEP_BROWSER)
+            placement = where if where in _STEP_PLACEMENTS else STEP_TAB
         else:
             current.append(line)
     flush()
 
     if steps:
-        steps[0] = MacroStep(steps[0].lines, STEP_TAB)
+        steps[0] = dataclasses.replace(steps[0], placement=STEP_TAB)
     return steps
 
 
