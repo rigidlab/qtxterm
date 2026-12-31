@@ -8,7 +8,8 @@ from PySide6.QtGui import QContextMenuEvent, QKeySequence, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from conftest import FakePtySession
-from qtxterm import shortcuts
+from qtxterm import browser_widget, shortcuts
+from qtxterm.browser_widget import BrowserWidget
 from qtxterm.keybindings import KeybindingStore
 from qtxterm.pane_drag import DOWN, LEFT, RIGHT, UP, drop_side, side_rect
 from qtxterm.pane_menu import PaneMenu
@@ -359,6 +360,16 @@ def test_moving_a_pane_keeps_a_renamed_tabs_name(tabs, qtbot) -> None:
 def name(action) -> str:
     """A menu entry without the keys shown beside it."""
     return action.text().split("\t")[0]
+
+
+def test_the_keyboard_opens_a_browser_tab(tabs, qtbot, monkeypatch) -> None:
+    monkeypatch.setattr(browser_widget, "HOME_URL", "about:blank")
+    terminal(tabs)
+
+    press(tabs, qtbot, shortcuts.NEW_BROWSER_TAB)
+
+    assert tabs.count() == 2
+    assert isinstance(tabs.active_pane(), BrowserWidget)
 
 
 def test_the_menu_shows_the_keys_in_force(qtbot, tmp_path, monkeypatch) -> None:

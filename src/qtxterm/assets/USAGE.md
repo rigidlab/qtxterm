@@ -12,7 +12,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 |---|---|
 | New tab (default shell) | `Ctrl+Shift+T`, or the `+` button at the right of the tab bar |
 | New tab (specific shell) | **File → New Terminal →** PowerShell / Command Prompt / Git Bash / WSL: *distro* |
-| New browser tab | **File → New Browser** |
+| New browser tab | `Ctrl+Shift+B`, or **File → New Browser** |
 | Close tab | `Ctrl+Shift+W`, or the `x` on the tab |
 | Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab`, or `Alt+PgDown` / `Alt+PgUp` |
 | Go to tab 0-8, or the last | `Alt+0` ... `Alt+9`, or `Ctrl+Alt+0` ... |
@@ -165,6 +165,7 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Action | Windows / Linux | macOS |
 |---|---|---|
 | New tab | `Ctrl+Shift+T` | `Cmd+T` |
+| New browser tab | `Ctrl+Shift+B` | `Cmd+B` |
 | Close tab | `Ctrl+Shift+W` | `Cmd+W` |
 | Next tab | `Ctrl+Tab` or `Alt+PgDown` | `Ctrl+Tab`, `Cmd+Shift+]` or `Cmd+Opt+PgDown` |
 | Previous tab | `Ctrl+Shift+Tab` or `Alt+PgUp` | `Ctrl+Shift+Tab`, `Cmd+Shift+[` or `Cmd+Opt+PgUp` |

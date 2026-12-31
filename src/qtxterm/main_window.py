@@ -290,15 +290,6 @@ class MainWindow(QMainWindow):
         default_action = self._new_terminal_menu.addAction("Default Shell")
         default_action.triggered.connect(lambda: self._tabs.new_tab())
 
-        def show_keys() -> None:
-            default_action.setText(
-                self._tabs.menu_text("Default Shell", shortcuts.NEW_TAB)
-            )
-
-        # Each time, because the keys can be rebound while the app is running.
-        self._new_terminal_menu.aboutToShow.connect(show_keys)
-        show_keys()
-
         shells = known_shells()
         if shells:
             self._new_terminal_menu.addSeparator()
@@ -311,6 +302,17 @@ class MainWindow(QMainWindow):
         self._file_menu.addSeparator()
         browser_action = self._file_menu.addAction("New Browser")
         browser_action.triggered.connect(lambda: self._tabs.new_browser_tab())
+
+        def show_keys() -> None:
+            for action, text, shortcut in (
+                (default_action, "Default Shell", shortcuts.NEW_TAB),
+                (browser_action, "New Browser", shortcuts.NEW_BROWSER_TAB),
+            ):
+                action.setText(self._tabs.menu_text(text, shortcut))
+
+        # Each time, because the keys can be rebound while the app is running.
+        self._file_menu.aboutToShow.connect(show_keys)
+        show_keys()
 
         self._file_menu.addSeparator()
         shortcuts_action = self._file_menu.addAction("Keyboard Shortcuts...")

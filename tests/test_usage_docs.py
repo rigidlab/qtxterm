@@ -21,6 +21,7 @@ from qtxterm.help_dialog import USAGE_PATH, HelpDialog
 # chord, so they are not listed here.
 DOCUMENTED_ACTIONS = [
     shortcuts.NEW_TAB,
+    shortcuts.NEW_BROWSER_TAB,
     shortcuts.CLOSE_TAB,
     shortcuts.NEXT_TAB,
     shortcuts.FIND,

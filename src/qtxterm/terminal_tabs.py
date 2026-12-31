@@ -177,6 +177,7 @@ class TerminalTabWidget(QTabWidget):
             self._shortcuts.extend(bind(self._sequences_for(action), slot))
 
         register(shortcuts.NEW_TAB, lambda: self.new_tab())
+        register(shortcuts.NEW_BROWSER_TAB, lambda: self.new_browser_tab())
         register(shortcuts.CLOSE_TAB, self._close_current_tab)
         register(shortcuts.NEXT_TAB, self._activate_next_tab)
         register(shortcuts.PREV_TAB, self._activate_prev_tab)

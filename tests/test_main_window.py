@@ -377,7 +377,7 @@ def test_the_status_bar_follows_a_rename(qtbot, tmp_path: Path) -> None:
     assert window._cron_status.text().startswith("Cron (feeds): ")
 
 
-def test_the_file_menu_shows_the_keys_for_a_new_tab(
+def test_the_file_menu_shows_the_keys_in_force(
     qtbot, tmp_path: Path, monkeypatch
 ) -> None:
     # Never the real file: this test saves to it.
@@ -386,14 +386,20 @@ def test_the_file_menu_shows_the_keys_for_a_new_tab(
     )
     window = MainWindow(settings=make_settings(tmp_path))
     qtbot.addWidget(window)
-    entry = window._new_terminal_menu.actions()[0]
-    default = shortcuts.display_sequences_for(shortcuts.NEW_TAB)[0]
-    assert entry.text() == f"Default Shell\t{default}"
 
-    window._keybinding_store.set_sequences(shortcuts.NEW_TAB, ["F9"])
-    window._new_terminal_menu.aboutToShow.emit()
+    def shown() -> dict[str, str]:
+        window._file_menu.aboutToShow.emit()
+        actions = window._new_terminal_menu.actions() + window._file_menu.actions()
+        texts = [a.text().partition("\t") for a in actions]
+        return {text: keys for text, _tab, keys in texts}
 
-    assert entry.text() == "Default Shell\tF9"
+    for text, action in (
+        ("Default Shell", shortcuts.NEW_TAB),
+        ("New Browser", shortcuts.NEW_BROWSER_TAB),
+    ):
+        assert shown()[text] == shortcuts.display_sequences_for(action)[0]
+        window._keybinding_store.set_sequences(action, [])
+        assert shown()[text] == ""
 
 
 def test_right_clicking_a_web_page_offers_the_pane_menu(qtbot, tmp_path: Path) -> None:

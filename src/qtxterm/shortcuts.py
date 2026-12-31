@@ -55,6 +55,7 @@ import sys
 IS_MAC = sys.platform == "darwin"
 
 NEW_TAB = "new_tab"
+NEW_BROWSER_TAB = "new_browser_tab"
 CLOSE_TAB = "close_tab"
 NEXT_TAB = "next_tab"
 PREV_TAB = "prev_tab"
@@ -83,6 +84,7 @@ MOVE_PANE_NEW_TAB = "move_pane_new_tab"
 # needs several spellings to be reachable at all.
 _TABLE: dict[str, tuple[list[str], list[str]]] = {
     NEW_TAB: (["Ctrl+Shift+T"], ["Ctrl+T"]),
+    NEW_BROWSER_TAB: (["Ctrl+Shift+B"], ["Ctrl+B"]),
     CLOSE_TAB: (["Ctrl+Shift+W"], ["Ctrl+W"]),
     # Ctrl+Tab is the cross-platform gesture, but on macOS it must be spelled
     # Meta+Tab or Qt hands it to Cmd+Tab, the OS app switcher. Cmd+Shift+[ ]
@@ -204,6 +206,7 @@ def display_sequences_for(action: str) -> list[str]:
 # reading "focus_pane_left" would be nobody's idea of a preference.
 ACTION_LABELS = {
     NEW_TAB: "New tab",
+    NEW_BROWSER_TAB: "New browser tab",
     CLOSE_TAB: "Close tab",
     NEXT_TAB: "Next tab",
     PREV_TAB: "Previous tab",
