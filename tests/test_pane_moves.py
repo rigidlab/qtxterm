@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
-from PySide6.QtGui import QContextMenuEvent, QMouseEvent
+from PySide6.QtGui import QContextMenuEvent, QKeySequence, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from conftest import FakePtySession
+from qtxterm import shortcuts
 from qtxterm.pane_drag import DOWN, LEFT, RIGHT, UP, drop_side, side_rect
 from qtxterm.pane_menu import PaneMenu
 from qtxterm.terminal_tabs import PANE_BROWSER, TerminalTabWidget
@@ -278,6 +279,57 @@ def test_a_lone_browser_tab_can_join_a_terminal(tabs, qtbot) -> None:
     assert panes(tabs) == [shell, browser]
     assert tabs.active_pane() is browser
     assert set(tabs._auto_titles) == {tabs.widget(0)}
+
+
+def press(tabs, qtbot, action) -> None:
+    """Press the keys bound to `action`, as the window would receive them."""
+    chord = QKeySequence(shortcuts.sequences_for(action)[0])[0]
+    window = tabs.window().windowHandle()
+    qtbot.keyClick(window, chord.key(), chord.keyboardModifiers())
+
+
+def test_the_keyboard_moves_a_pane_between_tabs(tabs, qtbot) -> None:
+    first = terminal(tabs)
+    moved = split(tabs, qtbot)
+    second, third = terminal(tabs), terminal(tabs)
+    tabs.setCurrentIndex(0)
+    tabs.activate_pane(moved)
+
+    press(tabs, qtbot, shortcuts.MOVE_PANE_NEXT_TAB)
+    assert [panes(tabs, i) for i in range(3)] == [[first], [second, moved], [third]]
+    assert tabs.currentIndex() == 1
+    assert tabs.active_pane() is moved
+
+    # Again carries it on, and the ends wrap both ways.
+    press(tabs, qtbot, shortcuts.MOVE_PANE_NEXT_TAB)
+    assert panes(tabs, 2) == [third, moved]
+    press(tabs, qtbot, shortcuts.MOVE_PANE_NEXT_TAB)
+    assert panes(tabs, 0) == [first, moved]
+    press(tabs, qtbot, shortcuts.MOVE_PANE_PREV_TAB)
+    assert [panes(tabs, i) for i in range(3)] == [[first], [second], [third, moved]]
+    assert tabs.active_pane() is moved
+
+
+@pytest.mark.parametrize(
+    "action", [shortcuts.MOVE_PANE_NEXT_TAB, shortcuts.MOVE_PANE_PREV_TAB]
+)
+def test_the_keyboard_joins_a_lone_pane_to_another_tab(tabs, qtbot, action) -> None:
+    shell, moved = terminal(tabs), terminal(tabs)
+
+    press(tabs, qtbot, action)
+
+    assert tabs.count() == 1
+    assert panes(tabs) == [shell, moved]
+    assert tabs.active_pane() is moved
+
+
+def test_with_one_tab_there_is_nowhere_to_move_a_pane(tabs, qtbot) -> None:
+    before = [terminal(tabs), split(tabs, qtbot)]
+
+    press(tabs, qtbot, shortcuts.MOVE_PANE_NEXT_TAB)
+
+    assert tabs.count() == 1
+    assert panes(tabs) == before
 
 
 def test_moving_a_pane_keeps_a_renamed_tabs_name(tabs, qtbot) -> None:

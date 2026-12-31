@@ -32,6 +32,8 @@ DOCUMENTED_ACTIONS = [
     shortcuts.SPLIT_RIGHT,
     shortcuts.SPLIT_DOWN,
     shortcuts.CLOSE_PANE,
+    shortcuts.MOVE_PANE_NEXT_TAB,
+    shortcuts.MOVE_PANE_PREV_TAB,
 ]
 
 

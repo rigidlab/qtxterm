@@ -192,6 +192,8 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.MOVE_PANE_RIGHT, lambda: self.move_active_pane(1, 0))
         register(shortcuts.MOVE_PANE_UP, lambda: self.move_active_pane(0, -1))
         register(shortcuts.MOVE_PANE_DOWN, lambda: self.move_active_pane(0, 1))
+        register(shortcuts.MOVE_PANE_NEXT_TAB, lambda: self.move_active_pane_by_tab(1))
+        register(shortcuts.MOVE_PANE_PREV_TAB, lambda: self.move_active_pane_by_tab(-1))
         for slot in range(1, shortcuts.TAB_SLOTS + 1):
             register(
                 shortcuts.tab_slot_action(slot),
@@ -671,6 +673,16 @@ class TerminalTabWidget(QTabWidget):
         if target not in panes:
             target = panes[0]
         return self.move_pane_beside(pane, target, Qt.Orientation.Horizontal)
+
+    def move_active_pane_by_tab(self, step: int) -> bool:
+        """Move the active pane `step` tabs along, wrapping like Ctrl+Tab.
+
+        False if there is no other tab to move it to.
+        """
+        if self.count() < 2:
+            return False
+        root = self.widget((self.currentIndex() + step) % self.count())
+        return self.move_pane_to_tab(self.active_pane(), root)
 
     def move_pane_to_new_tab(self, pane: PaneWidget | None) -> PaneWidget | None:
         """Pull a pane out into a tab of its own.
