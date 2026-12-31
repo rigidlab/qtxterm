@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 
 import pytest
 
@@ -133,4 +134,97 @@ def test_real_pty_resize(qtbot) -> None:
     rows, cols = session._process.getwinsize()
     assert (cols, rows) == (120, 40)
 
+    session.close()
+
+
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="runs /bin/sh")
+
+
+@posix_only
+@pytest.mark.parametrize(
+    ("script", "expected"),
+    [
+        ("exit 0", 0),
+        ("exit 3", 3),
+        ("sleep .2; exit 3", 3),
+        # Died of a signal: 128 + its number, as a shell would report it.
+        ("kill -TERM $$", 143),
+        ("kill -KILL $$", 137),
+    ],
+)
+@pytest.mark.parametrize("gui_asks_too", [False, True])
+def test_the_exit_code_is_the_shells_own(
+    qtbot, script: str, expected: int, gui_asks_too: bool
+) -> None:
+    """Whichever thread is the one to notice that the shell is gone."""
+    session = create_pty_session()
+    codes: list[int] = []
+    session.exited.connect(codes.append)
+    session.start(["/bin/sh", "-c", script], cols=80, rows=24)
+
+    if gui_asks_too:
+        deadline = time.monotonic() + 5
+        while session.is_alive and time.monotonic() < deadline:
+            time.sleep(0)  # Lets the reader thread in, to race with this one.
+    qtbot.waitUntil(lambda: codes != [], timeout=5000)
+
+    assert codes == [expected]
+    assert not session.is_alive
+    session.close()
+
+
+@posix_only
+def test_a_program_that_closes_its_terminal_has_not_exited(qtbot) -> None:
+    """Reading ends long before the program does, and nothing may wait for it."""
+    session = create_pty_session()
+    codes: list[int] = []
+    session.exited.connect(codes.append)
+    script = "exec <&- >&- 2>&-; sleep 1; exit 4"
+    session.start(["/bin/sh", "-c", script], cols=80, rows=24)
+    qtbot.waitUntil(lambda: session._process.flag_eof, timeout=5000)
+
+    before = time.monotonic()
+    assert session.is_alive
+    assert time.monotonic() - before < 0.3
+    assert codes == []
+
+    qtbot.waitUntil(lambda: codes != [], timeout=5000)
+    assert codes == [4]
+    session.close()
+
+
+@posix_only
+def test_closing_a_program_that_closed_its_terminal(qtbot) -> None:
+    session = create_pty_session()
+    codes: list[int] = []
+    session.exited.connect(codes.append)
+    script = "exec <&- >&- 2>&-; exec sleep 5"
+    session.start(["/bin/sh", "-c", script], cols=80, rows=24)
+    qtbot.waitUntil(lambda: session._process.flag_eof, timeout=5000)
+
+    before = time.monotonic()
+    session.close()
+
+    assert time.monotonic() - before < 1.5
+    assert not session.is_alive
+    assert not session._reader_thread.is_alive()
+    assert session._process.closed
+    assert codes == []
+
+
+@posix_only
+def test_half_a_character_is_not_the_end_of_the_output(qtbot) -> None:
+    session = create_pty_session()
+    heard: list[str] = []
+    codes: list[int] = []
+    session.output_ready.connect(heard.append)
+    session.exited.connect(codes.append)
+    # A euro sign, in two writes far enough apart to be read separately.
+    script = r"printf '\342'; sleep .3; printf '\202\254'; exit 5"
+    session.start(["/bin/sh", "-c", script], cols=80, rows=24)
+
+    qtbot.waitUntil(lambda: codes != [], timeout=5000)
+
+    assert "".join(heard) == "\u20ac"
+    assert codes == [5]
     session.close()

@@ -514,6 +514,33 @@ def test_the_terminal_device_is_given_back(real_tabs, qtbot, how) -> None:
 
 
 @posix_only
+def test_a_failed_shell_keeps_its_pane_and_a_clean_one_does_not(
+    qtbot, tmp_path: Path
+) -> None:
+    """What it printed on the way out is the only clue to what went wrong."""
+    settings = QSettings(str(tmp_path / "exit.ini"), QSettings.Format.IniFormat)
+    exit_store = PaneExitStore(settings)
+    exit_store.save(CLOSE_CLEAN)
+    tabs = TerminalTabWidget(exit_store=exit_store)
+    qtbot.addWidget(tabs)
+    tabs.show()
+    failed, clean = tabs.new_tab(shell="/bin/sh"), tabs.new_tab(shell="/bin/sh")
+    try:
+        for pane, code in ((failed, 3), (clean, 0)):
+            started(qtbot, pane)
+            with qtbot.waitSignal(pane.process_exited, timeout=5000) as exited:
+                pane.send_command(f"exit {code}")
+            assert exited.args == [code]
+
+        # The failed one went first, so by now it would have closed as well.
+        qtbot.waitUntil(lambda: tabs.tab_index_of(clean) == -1, timeout=5000)
+        assert tabs.tab_index_of(failed) == 0
+        assert tabs.count() == 1
+    finally:
+        tabs.close_all_tabs()
+
+
+@posix_only
 def test_closing_the_window_ends_every_shell(qtbot, tmp_path: Path) -> None:
     settings = QSettings(str(tmp_path / "window.ini"), QSettings.Format.IniFormat)
     window = MainWindow(settings=settings)

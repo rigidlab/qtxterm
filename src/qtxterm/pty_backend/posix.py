@@ -12,13 +12,63 @@ from qtxterm.pty_backend.base import PtySession
 # describes that one (tmux, kitty), not ours.
 _TERMINAL_ENV = {"TERM": "xterm-256color", "COLORTERM": "truecolor"}
 
+# How often to look for the exit of a program whose terminal is already shut.
+_EXIT_POLL_S = 0.02
+
+# Reported when the system will not say how the program ended. Not 0: that
+# means success, and closes the pane.
+_UNKNOWN_EXIT = -1
+
+
+class _Process(PtyProcessUnicode):
+    """A PtyProcess that two threads may ask whether it is alive.
+
+    The system tells only one caller how a process ended. In the original,
+    a second thread asking at that moment gets a PtyProcessError, and asking
+    after the terminal has shut blocks until the program ends, which can be
+    long after.
+    """
+
+    def __init__(self, pid: int, fd: int) -> None:
+        super().__init__(pid, fd)
+        self._wait_lock = threading.Lock()
+
+    def isalive(self) -> bool:
+        # Never held for long: WNOHANG makes waitpid return at once.
+        with self._wait_lock:
+            if self.terminated:
+                return False
+            try:
+                pid, status = os.waitpid(self.pid, os.WNOHANG)
+            except ChildProcessError:
+                # Gone, and something outside this class was told how.
+                self.terminated = True
+                return False
+            if pid == 0:
+                return True
+            self.status = status
+            if os.WIFSIGNALED(status):
+                self.signalstatus = os.WTERMSIG(status)
+            else:
+                self.exitstatus = os.WEXITSTATUS(status)
+            self.terminated = True
+            return False
+
+    @property
+    def exit_code(self) -> int:
+        """How it ended, once isalive() is False. A signal counts from 128,
+        as in a shell."""
+        if self.signalstatus is not None:
+            return 128 + self.signalstatus
+        return _UNKNOWN_EXIT if self.exitstatus is None else self.exitstatus
+
 
 class PosixPtySession(PtySession):
     """PTY backend for Linux/macOS, backed by openpty via ptyprocess."""
 
     def __init__(self) -> None:
         super().__init__()
-        self._process: PtyProcessUnicode | None = None
+        self._process: _Process | None = None
         self._reader_thread: threading.Thread | None = None
 
     def start(
@@ -30,7 +80,7 @@ class PosixPtySession(PtySession):
         env: dict[str, str] | None = None,
     ) -> None:
         base_env = os.environ if env is None else env
-        self._process = PtyProcessUnicode.spawn(
+        self._process = _Process.spawn(
             command,
             cwd=cwd,
             env={**base_env, **_TERMINAL_ENV},
@@ -46,13 +96,14 @@ class PosixPtySession(PtySession):
                 data = self._process.read(4096)
             except EOFError:
                 break
-            if not data:
-                break
-            self._emit_from_reader(self.output_ready, data)
-        exit_code = (
-            self._process.exitstatus if self._process.exitstatus is not None else 0
-        )
-        self._emit_from_reader(self.exited, exit_code)
+            if data:  # Empty for half a character; the rest is on its way.
+                self._emit_from_reader(self.output_ready, data)
+        # The terminal shuts a moment before the program is gone, or long
+        # before if the program closed it and carried on.
+        while self._process.isalive():
+            if self._stop_reading.wait(_EXIT_POLL_S):
+                return
+        self._emit_from_reader(self.exited, self._process.exit_code)
 
     def write(self, data: str) -> None:
         if self._process is not None and self._process.isalive():
