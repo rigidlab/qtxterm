@@ -21,6 +21,11 @@ PANE_BORDER_WIDTH = 2
 # How far the name sits in from the pane's left edge.
 PANE_LABEL_INDENT = 6
 
+# The buttons at the end of the name strip.
+MINIMIZE = "minimize"
+MAXIMIZE = "maximize"
+CLOSE = "close"
+
 
 def pane_letter(number: int) -> str:
     """1 -> "a", 26 -> "z", 27 -> "aa": spreadsheet-column style.
@@ -72,6 +77,9 @@ class PaneWidget(QWidget):
     strip_pressed = Signal()
     # The x at the end of the name strip was clicked.
     close_requested = Signal()
+    # And the two beside it, which are there when other panes are.
+    minimize_requested = Signal()
+    maximize_requested = Signal()
     drag_moved = Signal(QPoint)
     drag_finished = Signal(QPoint)
 
@@ -79,7 +87,7 @@ class PaneWidget(QWidget):
         super().__init__(parent)
         self._press_pos: QPoint | None = None
         self._dragging = False
-        self._pressed_close = False
+        self._pressed_button: str | None = None
         self._is_active_pane = False
         self._in_split = False
         self._number = 0
@@ -88,6 +96,15 @@ class PaneWidget(QWidget):
         # Lives on the pane, not in a map keyed by tab, so a name follows the
         # pane through moves and "Move to New Tab".
         self.custom_name: str | None = None
+        # When it was minimized, counting up, or None if it is not. On the
+        # pane for the same reason as its name.
+        self.minimized_order: int | None = None
+        self.is_maximized = False
+        self._shows_restore = False
+
+    @property
+    def is_minimized(self) -> bool:
+        return self.minimized_order is not None
 
     @property
     def default_title(self) -> str:
@@ -143,7 +160,7 @@ class PaneWidget(QWidget):
         number: int = 1,
         appearance: Appearance | None = None,
     ) -> None:
-        """Tell the pane whether it shares its tab, whether it is focused, its
+        """Tell the pane whether others are in view, whether it is focused, its
         1-based position in the tab, and how its name is shown (`appearance`:
         which edge, and letter or number prefix).
 
@@ -162,8 +179,9 @@ class PaneWidget(QWidget):
             self._label_position,
             self._label_prefix,
         )
-        if state == current:
+        if state == current and self._shows_restore == self.is_maximized:
             return
+        self._shows_restore = self.is_maximized
         # The first time too: a pane is built without room for the strip.
         resized = self._number == 0 or label_position != self._label_position
         (
@@ -197,15 +215,28 @@ class PaneWidget(QWidget):
         top = self.height() - height if self._label_at_bottom() else 0
         return QRectF(0, top, self.width(), height)
 
-    def _close_rect(self) -> QRectF:
-        """The square at the right end of the strip that closes the pane."""
-        strip = self._strip_rect()
-        return QRectF(
-            strip.right() - strip.height(), strip.top(), strip.height(), strip.height()
-        )
+    def _button_rects(self) -> dict[str, QRectF]:
+        """The squares at the right end of the strip, from the left.
 
-    def _in_close_button(self, pos: QPointF) -> bool:
-        return self._close_rect().contains(pos)
+        A pane with its tab to itself has nothing to be maximized over, and
+        minimizing it would leave the tab empty.
+        """
+        names = [CLOSE]
+        if self._in_split or self.is_maximized:
+            names = [MINIMIZE, MAXIMIZE, CLOSE]
+        strip = self._strip_rect()
+        side = strip.height()
+        left = strip.right() - side * len(names)
+        return {
+            name: QRectF(left + i * side, strip.top(), side, side)
+            for i, name in enumerate(names)
+        }
+
+    def _button_at(self, pos: QPointF) -> str | None:
+        for name, rect in self._button_rects().items():
+            if rect.contains(pos):
+                return name
+        return None
 
     def _label_at_bottom(self) -> bool:
         return self._label_position == PANE_LABEL_BOTTOM
@@ -228,12 +259,11 @@ class PaneWidget(QWidget):
         if not self._in_strip(event.position()):
             super().mousePressEvent(event)
             return
-        if event.button() is Qt.MouseButton.LeftButton and self._in_close_button(
-            event.position()
-        ):
-            # Without making it the active pane first: it is about to go, and
-            # the keyboard should stay where it is.
-            self._pressed_close = True
+        button = self._button_at(event.position())
+        if event.button() is Qt.MouseButton.LeftButton and button is not None:
+            # Without making it the active pane first: it may be about to go,
+            # and the keyboard should stay where it is.
+            self._pressed_button = button
             return
         self.strip_pressed.emit()
         if event.button() is Qt.MouseButton.LeftButton:
@@ -253,11 +283,15 @@ class PaneWidget(QWidget):
         self.drag_moved.emit(pos)
 
     def mouseReleaseEvent(self, event) -> None:
-        if self._pressed_close and event.button() is Qt.MouseButton.LeftButton:
-            self._pressed_close = False
+        if self._pressed_button and event.button() is Qt.MouseButton.LeftButton:
+            pressed, self._pressed_button = self._pressed_button, None
             # Like any button, sliding off it before letting go backs out.
-            if self._in_close_button(event.position()):
-                self.close_requested.emit()
+            if self._button_at(event.position()) == pressed:
+                {
+                    CLOSE: self.close_requested,
+                    MINIMIZE: self.minimize_requested,
+                    MAXIMIZE: self.maximize_requested,
+                }[pressed].emit()
             return
         if event.button() is not Qt.MouseButton.LeftButton or self._press_pos is None:
             super().mouseReleaseEvent(event)
@@ -282,10 +316,15 @@ class PaneWidget(QWidget):
         # By hand rather than setToolTip(), which would show it over the
         # pane's content too.
         if event.type() == QEvent.Type.ToolTip and self._in_strip(QPointF(event.pos())):
-            closes = self._in_close_button(QPointF(event.pos()))
+            tips = {
+                None: "Drag to move, double-click to rename",
+                CLOSE: "Close pane",
+                MINIMIZE: "Minimize pane",
+                MAXIMIZE: "Put the pane back" if self.is_maximized else "Maximize pane",
+            }
             QToolTip.showText(
                 event.globalPos(),
-                "Close pane" if closes else "Drag to move, double-click to rename",
+                tips[self._button_at(QPointF(event.pos()))],
                 self,
             )
             return True
@@ -293,12 +332,38 @@ class PaneWidget(QWidget):
 
     def mouseDoubleClickEvent(self, event) -> None:
         """Double-clicking the name renames the pane, like a tab."""
-        if self._in_close_button(event.position()):
+        if self._button_at(event.position()) is not None:
             return
         if self._in_strip(event.position()):
             self.prompt_rename()
             return
         super().mouseDoubleClickEvent(event)
+
+    def _paint_button(self, painter: QPainter, name: str, rect: QRectF) -> None:
+        # By hand, like the rest of the strip, so they match its colours.
+        arm = rect.height() / 6
+        middle = rect.center()
+        box = QRectF(middle.x() - arm, middle.y() - arm, 2 * arm, 2 * arm)
+        # Diagonals need smoothing; straight lines only blur.
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, name == CLOSE)
+        if name == CLOSE:
+            painter.drawLine(box.topLeft(), box.bottomRight())
+            painter.drawLine(box.topRight(), box.bottomLeft())
+        elif name == MINIMIZE:
+            painter.drawLine(box.bottomLeft(), box.bottomRight())
+        elif self.is_maximized:
+            # Two overlapping windows, the usual sign for "put it back".
+            step = arm / 2
+            painter.drawRect(box.adjusted(-step, step, -step, step))
+            painter.drawPolyline(
+                [
+                    box.topLeft() + QPointF(step, -step),
+                    box.topRight() + QPointF(step, -step),
+                    box.bottomRight() + QPointF(step, -step),
+                ]
+            )
+        else:
+            painter.drawRect(box)
 
     def paintEvent(self, event) -> None:
         """Name the pane in a strip at the top or bottom, and outline it if
@@ -348,23 +413,19 @@ class PaneWidget(QWidget):
         )
         painter.drawLine(QPointF(frame.left(), rule_y), QPointF(frame.right(), rule_y))
 
-        close = self._close_rect()
-        arm = close.height() / 6
-        middle = close.center()
+        buttons = self._button_rects()
         pen.setColor(
             colour
             if self._is_active_pane
             else palette.color(QPalette.ColorRole.WindowText)
         )
         painter.setPen(pen)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        for slope in (1, -1):
-            offset = QPointF(arm, arm * slope)
-            painter.drawLine(middle - offset, middle + offset)
+        for name, rect in buttons.items():
+            self._paint_button(painter, name, rect)
 
         font = self._label_font()
         metrics = QFontMetrics(font)
-        room = close.left() - 2 * PANE_LABEL_INDENT
+        room = min(r.left() for r in buttons.values()) - 2 * PANE_LABEL_INDENT
         if room <= 0:
             return
         text = metrics.elidedText(self.pane_label, Qt.TextElideMode.ElideRight, room)

@@ -244,6 +244,12 @@ class SoakSession:
     def _move_things_around(self) -> None:
         self.tabs.setCurrentIndex(1)
         self.tabs.move_active_pane(-1, 0)
+        for _ in range(3):
+            self.tabs.arrange_panes()
+        self.tabs.toggle_maximized()
+        self.tabs.minimize_pane()
+        pump(self.app, 0.05)
+        self.tabs.restore_pane()
         self.tabs.move_pane_to_new_tab(self.tabs.active_pane())
         pump(self.app, 0.1)
 

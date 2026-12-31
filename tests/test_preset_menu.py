@@ -368,6 +368,10 @@ def test_pane_submenu_holds_every_pane_action(qtbot, tmp_path: Path):
         "Move to Tab",
         "Move to New Tab",
         "Rename...",
+        "Maximize",
+        "Minimize",
+        "Restore Last Minimized",
+        "Arrange",
         "Close",
     ]
 

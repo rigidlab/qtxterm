@@ -474,6 +474,9 @@ def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
         "Move Left",
         "Move to New Tab",
         "Rename...",
+        "Maximize",
+        "Minimize",
+        "Arrange",
         "Close",
     }
 
@@ -517,7 +520,7 @@ def test_the_x_closes_that_pane_and_leaves_the_keyboard_alone(tabs, qtbot) -> No
     working_in = split(tabs, qtbot)
     assert tabs.active_pane() is working_in
 
-    click(browser, browser._close_rect().center().toPoint())
+    click(browser, browser._button_rects()["close"].center().toPoint())
     qtbot.waitUntil(lambda: len(panes(tabs)) == 2, timeout=2000)
 
     assert browser not in panes(tabs)
@@ -528,7 +531,7 @@ def test_sliding_off_the_x_does_not_close(tabs, qtbot) -> None:
     first = terminal(tabs)
     second = split(tabs, qtbot)
 
-    mouse(second, PRESS, second._close_rect().center().toPoint())
+    mouse(second, PRESS, second._button_rects()["close"].center().toPoint())
     mouse(second, RELEASE, second._strip_rect().center().toPoint())
     qtbot.wait(50)
 
@@ -538,7 +541,7 @@ def test_sliding_off_the_x_does_not_close(tabs, qtbot) -> None:
 def test_a_pane_alone_in_its_tab_has_an_x_too(tabs, qtbot) -> None:
     only, other = terminal(tabs), terminal(tabs)
     tabs.setCurrentIndex(0)
-    click(only, only._close_rect().center().toPoint())
+    click(only, only._button_rects()["close"].center().toPoint())
     qtbot.waitUntil(lambda: tabs.count() == 1, timeout=1000)
     assert panes(tabs) == [other]
 

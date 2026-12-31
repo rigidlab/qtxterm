@@ -36,6 +36,10 @@ DOCUMENTED_ACTIONS = [
     shortcuts.MOVE_PANE_NEXT_TAB,
     shortcuts.MOVE_PANE_PREV_TAB,
     shortcuts.MOVE_PANE_NEW_TAB,
+    shortcuts.MAXIMIZE_PANE,
+    shortcuts.MINIMIZE_PANE,
+    shortcuts.RESTORE_PANE,
+    shortcuts.ARRANGE_PANES,
 ]
 
 

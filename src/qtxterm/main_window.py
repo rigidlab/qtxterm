@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QStyle,
+    QVBoxLayout,
+    QWidget,
 )
 
 from qtxterm import shortcuts
@@ -34,6 +36,7 @@ from qtxterm.instance import (
 from qtxterm.keybindings import KeybindingStore
 from qtxterm.keybindings_dialog import KeybindingsDialog
 from qtxterm.menu_prefs import ContextMenuOrderStore
+from qtxterm.minimized_bar import MinimizedBar
 from qtxterm.pane_menu import PaneMenu
 from qtxterm.preferences_dialog import PreferencesDialog
 from qtxterm.preset_menu import (
@@ -118,7 +121,14 @@ class MainWindow(QMainWindow):
         # Deliberately not wired to close(): the window outlives its
         # terminals. Closing the last one leaves an empty window you can open
         # a new terminal in, rather than quitting the app out from under you.
-        self.setCentralWidget(self._tabs)
+        self._minimized_bar = MinimizedBar(self._tabs)
+        central = QWidget()
+        column = QVBoxLayout(central)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self._tabs, 1)
+        column.addWidget(self._minimized_bar)
+        self.setCentralWidget(central)
 
         self._preset_store = PresetStore()
         self._sidebar = CommandSidebar(self._preset_store, parent=self)

@@ -161,7 +161,7 @@ class PaneDrag(QObject):
             root = tabs.widget(index)
             return Drop(rect, "Move", lambda: tabs.move_pane_to_tab(pane, root))
 
-        for target in tabs.panes_in_current_tab():
+        for target in tabs.visible_panes():
             if target is not pane and tabs.pane_rect(target).contains(pos):
                 return self._drop_on_pane(pane, target, pos)
         return None

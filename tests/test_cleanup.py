@@ -332,10 +332,55 @@ def test_a_page_waiting_for_its_server_stops_when_closed(
     watched.check([["a"]])
 
 
+# -- minimized, maximized and arranged -------------------------------------
+
+
+def test_minimized_panes_keep_everything_and_close_like_any_other(
+    tabs, watched
+) -> None:
+    watched.tab("a")
+    minimized = watched.split("b")
+    watched.browser_split("page")
+    tabs.minimize_pane()
+    tabs.minimize_pane(minimized)
+    watched.check([["a", "b", "page"]])
+
+    # Its shell exits while it is out of sight.
+    minimized.process_exited.emit(0)
+    del minimized
+    watched.check([["a", "page"]])
+
+    tabs.close_tab_at(0)
+    watched.check([])
+
+
+@pytest.mark.parametrize("state", ["minimized", "maximized", "plain"])
+def test_arranging_replaces_the_splitters_and_nothing_else(
+    tabs, watched, state
+) -> None:
+    for name in ("a", "b", "c", "d", "e"):
+        watched.tab(name) if name == "a" else watched.split(name)
+    if state == "minimized":
+        tabs.minimize_pane()
+    elif state == "maximized":
+        tabs.toggle_maximized()
+
+    for _ in range(12):
+        tabs.arrange_panes()
+        settle(watched.qtbot)
+        assert sorted(watched.layout()[0]) == ["a", "b", "c", "d", "e"]
+    watched.check(watched.layout())
+
+    tabs.close_tab_at(0)
+    watched.check([])
+
+
 # -- in the middle of a drag ------------------------------------------------
 
 
-@pytest.mark.parametrize("how", ["new tab", "other tab", "swap", "close", "close tab"])
+@pytest.mark.parametrize(
+    "how", ["new tab", "other tab", "swap", "minimize", "arrange", "close", "close tab"]
+)
 def test_a_drag_interrupted_from_the_keyboard(tabs, watched, how) -> None:
     """The pane goes from under the pointer, so no release ever arrives to
     put the cursor and the Escape key back."""
@@ -354,6 +399,12 @@ def test_a_drag_interrupted_from_the_keyboard(tabs, watched, how) -> None:
     elif how == "swap":
         tabs.move_active_pane(-1, 0)
         expected = [["other"], ["b", "a"]]
+    elif how == "minimize":
+        tabs.minimize_pane()
+        expected = [["other"], ["a", "b"]]
+    elif how == "arrange":
+        tabs.arrange_panes("rows")
+        expected = [["other"], ["a", "b"]]
     elif how == "close":
         tabs.close_active_pane()
         expected = [["other"], ["a"]]

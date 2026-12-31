@@ -83,6 +83,10 @@ MOVE_PANE_DOWN = "move_pane_down"
 MOVE_PANE_NEXT_TAB = "move_pane_next_tab"
 MOVE_PANE_PREV_TAB = "move_pane_prev_tab"
 MOVE_PANE_NEW_TAB = "move_pane_new_tab"
+MAXIMIZE_PANE = "maximize_pane"
+MINIMIZE_PANE = "minimize_pane"
+RESTORE_PANE = "restore_pane"
+ARRANGE_PANES = "arrange_panes"
 
 # action -> (Windows/Linux, macOS). Both are lists because one action often
 # needs several spellings to be reachable at all.
@@ -128,6 +132,10 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     MOVE_PANE_NEXT_TAB: (["Alt+Shift+PgDown"], ["Ctrl+Alt+Shift+PgDown"]),
     MOVE_PANE_PREV_TAB: (["Alt+Shift+PgUp"], ["Ctrl+Alt+Shift+PgUp"]),
     MOVE_PANE_NEW_TAB: (["Alt+Shift+T"], ["Ctrl+Alt+Shift+T"]),
+    MAXIMIZE_PANE: (["Alt+Shift+M"], ["Ctrl+Alt+Shift+M"]),
+    MINIMIZE_PANE: (["Alt+Shift+N"], ["Ctrl+Alt+Shift+N"]),
+    RESTORE_PANE: (["Alt+Shift+R"], ["Ctrl+Alt+Shift+R"]),
+    ARRANGE_PANES: (["Alt+Shift+L"], ["Ctrl+Alt+Shift+L"]),
 }
 
 # The tabs reachable by number, counted from 0 to match the "0:bash" on each
@@ -229,6 +237,10 @@ ACTION_LABELS = {
     MOVE_PANE_NEXT_TAB: "Move pane to the next tab",
     MOVE_PANE_PREV_TAB: "Move pane to the previous tab",
     MOVE_PANE_NEW_TAB: "Move pane to a new tab",
+    MAXIMIZE_PANE: "Maximize pane, or put it back",
+    MINIMIZE_PANE: "Minimize pane",
+    RESTORE_PANE: "Restore the last minimized pane",
+    ARRANGE_PANES: "Arrange panes in the next layout",
 }
 
 for _slot in TAB_SLOTS:

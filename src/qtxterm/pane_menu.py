@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QMenu, QWidget
 
 from qtxterm import shortcuts
 from qtxterm.browser_widget import BrowserWidget
+from qtxterm.layout_menu import LayoutMenu
 from qtxterm.terminal_tabs import PANE_BROWSER, PANE_TERMINAL, TerminalTabWidget
 
 _DIRECTIONS = (
@@ -79,6 +80,16 @@ class PaneMenu(QMenu):
         self._rename_action.triggered.connect(self._rename)
         self.addSeparator()
 
+        self._maximize_action = add("Maximize", shortcuts.MAXIMIZE_PANE)
+        self._maximize_action.triggered.connect(lambda: tabs.toggle_maximized())
+        self._minimize_action = add("Minimize", shortcuts.MINIMIZE_PANE)
+        self._minimize_action.triggered.connect(lambda: tabs.minimize_pane())
+        self._restore_action = add("Restore Last Minimized", shortcuts.RESTORE_PANE)
+        self._restore_action.triggered.connect(lambda: tabs.restore_pane())
+        self._layout_menu = LayoutMenu("Arrange", tabs, self)
+        self.addMenu(self._layout_menu)
+        self.addSeparator()
+
         self._close_action = add("Close", shortcuts.CLOSE_PANE)
         self._close_action.triggered.connect(tabs.close_active_pane)
 
@@ -112,6 +123,14 @@ class PaneMenu(QMenu):
             action.setEnabled(tabs.pane_in_direction(dx, dy) is not None)
         self._new_tab_action.setEnabled(in_split)
         self._rename_action.setEnabled(has_pane)
+        if has_pane and tabs.active_pane().is_maximized:
+            self._maximize_action.setText(
+                tabs.menu_text("Put Back", shortcuts.MAXIMIZE_PANE)
+            )
+        self._maximize_action.setEnabled(tabs.can_maximize())
+        self._minimize_action.setEnabled(tabs.can_minimize())
+        self._restore_action.setEnabled(bool(tabs.minimized_panes()))
+        self._layout_menu.setEnabled(tabs.can_arrange())
 
         self._tab_menu.clear()
         for index in range(tabs.count()):

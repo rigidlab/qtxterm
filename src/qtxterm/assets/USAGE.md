@@ -26,6 +26,10 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Move a pane | Right-click → **Pane → Move Left/Right** (or Up/Down) |
 | Move a pane to another tab | `Alt+Shift+0` ... `Alt+Shift+9`, `Alt+Shift+PgDown` / `Alt+Shift+PgUp`, or right-click → **Pane → Move to Tab** |
 | Pull a pane into its own tab | `Alt+Shift+T`, or right-click → **Pane → Move to New Tab** |
+| Maximize a pane, or put it back | `Alt+Shift+M`, or the □ on its name |
+| Minimize a pane | `Alt+Shift+N`, or the – on its name |
+| Restore a minimized pane | Click it under the tab, or `Alt+Shift+R` for the last one |
+| Arrange the panes | The button beside `+`, or `Alt+Shift+L` for the next layout |
 | Name a pane | Double-click its name, or right-click → **Pane → Rename...** |
 
 Only shells actually installed on your machine appear under **New Terminal**,
@@ -141,6 +145,33 @@ or to the last one with 9, just as `Ctrl+Shift` and the number goes there.
 However you move it, a pane keeps its shell, scrollback, page and running
 processes; only where it sits changes.
 
+### Maximizing and minimizing
+
+The **□** at the end of a pane's name gives it the whole tab, and pressing it
+again puts everything back as it was. The **–** puts the pane away: the others
+take its space, and its name goes in a bar under the tab. Click it there to
+bring it back to where it was. Whatever is running in a pane keeps running
+while it is out of sight.
+
+Splitting, moving or arranging panes puts a maximized one back first. The last
+pane in view cannot be minimized, and if it closes, a minimized one takes its
+place.
+
+### Arranging panes
+
+The button beside `+` lays out the panes of the tab for you:
+
+| Layout | What you get |
+|---|---|
+| Equal Columns | Side by side, all the same width |
+| Equal Rows | Stacked, all the same height |
+| Grid | Rows of columns, as near square as it goes |
+| Main and Stack | The active pane on the left half, the rest stacked on the right |
+| Spiral | Each pane takes half of the space left, winding inwards |
+
+It happens once. After that you can split, drag and resize as usual, or pick a
+layout again. `Alt+Shift+L` steps through them. Minimized panes stay minimized.
+
 The **×** at the end of a pane's name closes that pane, as does **Pane →
 Close** (`Alt+Shift+W`) for the active one; closing the last
 pane closes the tab. `Ctrl+Shift+W` still closes the whole tab, panes and
@@ -183,6 +214,10 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Move the pane to the next / previous tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp` | `Cmd+Opt+Shift+PgDown` / `Cmd+Opt+Shift+PgUp` |
 | Move the pane to tab 0-8, or the last with 9 | `Alt+Shift+0`..`Alt+Shift+9` | `Cmd+Opt+Shift+0`..`9` |
 | Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
+| Maximize the pane, or put it back | `Alt+Shift+M` | `Cmd+Opt+Shift+M` |
+| Minimize the pane | `Alt+Shift+N` | `Cmd+Opt+Shift+N` |
+| Restore the last minimized pane | `Alt+Shift+R` | `Cmd+Opt+Shift+R` |
+| Arrange the panes in the next layout | `Alt+Shift+L` | `Cmd+Opt+Shift+L` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
 
 On Windows and Linux, **`Ctrl` is for tabs and `Alt` is for panes**:
