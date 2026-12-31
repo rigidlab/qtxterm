@@ -442,3 +442,14 @@ def test_a_split_middle_is_not_skipped(tabs, qtbot, sideways) -> None:
     # And from the other half as well.
     tabs.activate_pane(other_half)
     assert tabs.focus_pane_in_direction(*forward) is last
+
+
+def test_a_pane_that_loads_late_does_not_take_the_keyboard_back(tabs, qtbot) -> None:
+    """Splitting twice in a row, before the first page has loaded."""
+    opened = [terminal(tabs)]
+    opened += [split(tabs, qtbot) for _ in range(3)]
+    qtbot.waitUntil(lambda: all(p._script_loaded for p in opened), timeout=10000)
+    qtbot.wait(100)
+
+    assert tabs.active_pane() is opened[-1]
+    assert opened[-1].isAncestorOf(QApplication.focusWidget())

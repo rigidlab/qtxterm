@@ -229,7 +229,10 @@ class TerminalWidget(PaneWidget):
             self.set_background_geometry(*pending)
         if self._focus_when_loaded:
             self._focus_when_loaded = False
-            self.focus_pane()
+            # Only inside the page. This can be a second after the pane was
+            # opened, and asking Qt for the keyboard again would take it back
+            # from whichever pane has been opened or clicked since.
+            self._focus_page()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -364,11 +367,14 @@ class TerminalWidget(PaneWidget):
         """
         self._view.setFocus()
         if self._script_loaded:
-            self._view.page().runJavaScript(
-                "window.focusTerminal && window.focusTerminal();"
-            )
+            self._focus_page()
         else:
             self._focus_when_loaded = True
+
+    def _focus_page(self) -> None:
+        self._view.page().runJavaScript(
+            "window.focusTerminal && window.focusTerminal();"
+        )
 
     def show_find(self) -> None:
         """Open the find bar over this terminal and focus its input.
