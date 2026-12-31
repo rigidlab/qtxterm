@@ -422,18 +422,26 @@ def test_the_keyboard_moves_a_pane_to_a_numbered_tab(tabs, qtbot, spelling) -> N
     assert move_to(0) == [[first, moved], [second], [third]]
 
 
-def test_shift_takes_the_pane_along_the_same_way(tabs, qtbot) -> None:
-    """Alt+PgDown goes to the next tab; with Shift the pane comes too."""
+@pytest.mark.parametrize("spelling", [0, 1])
+def test_ctrl_goes_to_a_tab_and_alt_takes_the_pane(
+    tabs, qtbot, monkeypatch, spelling
+) -> None:
+    monkeypatch.setattr(shortcuts, "IS_MAC", False)
+    tabs._install_shortcuts()
     first = terminal(tabs)
     moved = split(tabs, qtbot)
     second = terminal(tabs)
     tabs.setCurrentIndex(0)
 
-    for action, index in ((shortcuts.NEXT_TAB, 1), (shortcuts.PREV_TAB, 0)):
-        press(tabs, qtbot, action, spelling=-1)
-        assert tabs.currentIndex() == index
-        assert panes(tabs) == [first, moved]
-        assert panes(tabs, 1) == [second]
+    press(tabs, qtbot, shortcuts.tab_slot_action(1), spelling)
+    assert tabs.currentIndex() == 1
+    assert [panes(tabs, i) for i in range(2)] == [[first, moved], [second]]
+
+    press(tabs, qtbot, shortcuts.tab_slot_action(0), spelling)
+    tabs.activate_pane(moved)
+    press(tabs, qtbot, shortcuts.move_pane_to_slot_action(1), spelling)
+    assert tabs.currentIndex() == 1
+    assert [panes(tabs, i) for i in range(2)] == [[first], [second, moved]]
 
 
 def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:

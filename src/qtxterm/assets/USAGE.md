@@ -14,8 +14,8 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | New tab (specific shell) | **File → New Terminal →** PowerShell / Command Prompt / Git Bash / WSL: *distro* |
 | New browser tab | `Ctrl+Shift+B`, or **File → New Browser** |
 | Close tab | `Ctrl+Shift+W`, or the `x` on the tab |
-| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab`, or `Alt+PgDown` / `Alt+PgUp` |
-| Go to tab 0-8, or the last | `Alt+0` ... `Alt+9`, or `Ctrl+Alt+0` ... |
+| Next / previous tab | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
+| Go to tab 0-8, or the last | `Ctrl+Shift+0` ... `Ctrl+Shift+9` |
 | Rename a tab | Double-click the tab |
 | Find in the scrollback | `Ctrl+Shift+F` |
 | Copy / paste | `Ctrl+Shift+C` / `Ctrl+Shift+V` |
@@ -135,7 +135,7 @@ say.
 `Alt+Shift+PgDown` and `Alt+Shift+PgUp` move the active pane to the next or
 previous tab, and you go with it. Like `Ctrl+Tab`, they wrap around at either
 end. `Alt+Shift` and a number moves it straight to the tab with that number,
-or to the last one with 9, just as `Alt` and the number goes there.
+or to the last one with 9, just as `Ctrl+Shift` and the number goes there.
 `Alt+Shift+T` pulls the active pane out into a new tab.
 
 However you move it, a pane keeps its shell, scrollback, page and running
@@ -166,9 +166,9 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | New tab | `Ctrl+Shift+T` | `Cmd+T` |
 | New browser tab | `Ctrl+Shift+B` | `Cmd+B` |
 | Close tab | `Ctrl+Shift+W` | `Cmd+W` |
-| Next tab | `Ctrl+Tab` or `Alt+PgDown` | `Ctrl+Tab`, `Cmd+Shift+]` or `Cmd+Opt+PgDown` |
-| Previous tab | `Ctrl+Shift+Tab` or `Alt+PgUp` | `Ctrl+Shift+Tab`, `Cmd+Shift+[` or `Cmd+Opt+PgUp` |
-| Go to tab 0-8, or the last with 9 | `Alt+0`..`Alt+9` or `Ctrl+Alt+0`..`9` | `Cmd+Opt+0`, `Cmd+1`..`Cmd+9` |
+| Next tab | `Ctrl+Tab` | `Ctrl+Tab` or `Cmd+Shift+]` |
+| Previous tab | `Ctrl+Shift+Tab` | `Ctrl+Shift+Tab` or `Cmd+Shift+[` |
+| Go to tab 0-8, or the last with 9 | `Ctrl+Shift+0`..`Ctrl+Shift+9` | `Cmd+Opt+0`, `Cmd+1`..`Cmd+9` |
 | Find | `Ctrl+Shift+F` | `Cmd+F` |
 | Copy | `Ctrl+Shift+C` or `Ctrl+Insert` | `Cmd+C` |
 | Paste | `Ctrl+Shift+V` or `Shift+Insert` | `Cmd+V` |
@@ -185,18 +185,17 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
 
-Three patterns cover most of the Windows and Linux column:
+On Windows and Linux, **`Ctrl` is for tabs and `Alt` is for panes**:
 
-- `Ctrl+Shift` is for tabs and the app: new, close, find, copy, paste.
-- `Alt` goes somewhere: an arrow to a pane, `PgDown` or a number to a tab.
-- `Alt+Shift` changes panes. With an arrow, `PgDown` or a number it goes
-  the same way as `Alt` does, and takes the pane with you.
+- `Ctrl` or `Ctrl+Shift` acts on tabs and the app: new, close, go to, find,
+  copy, paste.
+- `Alt` and an arrow goes to a pane, and `Alt+Shift` changes one: move, split,
+  close.
+- Swap `Ctrl+Shift` for `Alt+Shift` and the same key acts on the pane. `W`
+  closes the tab or the pane, `T` opens a new tab or moves the pane to one,
+  and `2` goes to tab 2 or moves the pane there.
 
 The **Pane** menu shows the keys beside each entry.
-
-Where two chords are listed they both work on purpose. `Alt+1` is GNOME
-Terminal's and `Ctrl+Alt+1` is Windows Terminal's, and people arrive with
-one or the other already in their fingers.
 
 Two macOS choices are worth calling out. Next tab is a physical `Ctrl+Tab`
 there, not `Cmd+Tab`, which belongs to the OS application switcher. And

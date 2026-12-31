@@ -1100,6 +1100,10 @@ aliasing. Adding Ctrl+Shift+Arrow as a speculative Linux fallback was rejected
 on those grounds - it would have been a "just in case" alias, and rebinding is
 the honest answer to environmental capture.
 
+Since then each tab number has one chord, Ctrl+Shift+N, and so do the splits.
+Alt+N read as a pane key once Alt+Shift+N moved a pane, and "Ctrl for tabs,
+Alt for panes" is easier to remember than either terminal's habit it dropped.
+
 Three decisions in the implementation:
 
 - **Only overrides are written.** Saving the resolved table would freeze

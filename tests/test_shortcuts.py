@@ -99,6 +99,15 @@ def test_windows_split_covers_both_spellings_of_each_chord(on_windows) -> None:
     assert set(down) == {"Alt+Shift+-", "Alt+Shift+_"}
 
 
+def test_ctrl_is_for_tabs_and_alt_is_for_panes(on_windows) -> None:
+    """The one rule to remember, so no action may be an exception to it."""
+    for action in shortcuts.all_actions():
+        about_panes = "pane" in action or action.startswith("split_")
+        for sequence in shortcuts.sequences_for(action):
+            assert ("Alt+" in sequence) is about_panes, (action, sequence)
+            assert not (about_panes and "Ctrl+" in sequence), (action, sequence)
+
+
 def test_the_last_tab_slot_means_the_last_tab(monkeypatch) -> None:
     """Following browsers and Windows Terminal, so the binding keeps working
     once there are more tabs than slots."""

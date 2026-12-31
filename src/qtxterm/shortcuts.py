@@ -6,6 +6,10 @@ means Control on macOS, and `Alt` is Option there. That mapping does half the
 job for free and quietly ruins the other half, which is why the table below
 spells out both sides rather than leaning on it.
 
+On Windows and Linux, Ctrl is for tabs and the app, and Alt is for panes.
+Where a key makes sense for both, it is the same one: Ctrl+Shift+T, W or 2
+opens, closes or goes to a tab, and Alt+Shift with it does that to a pane.
+
 Two facts drive every choice here:
 
 - **On Windows and Linux a terminal cannot use plain `Ctrl`+letter.** The
@@ -89,16 +93,8 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     # Ctrl+Tab is the cross-platform gesture, but on macOS it must be spelled
     # Meta+Tab or Qt hands it to Cmd+Tab, the OS app switcher. Cmd+Shift+[ ]
     # is the Mac-native pair and is offered alongside.
-    # The PgDown/PgUp pair is the one that takes a pane along when Shift is
-    # added, just as with the arrows: Alt goes, Alt+Shift takes the pane too.
-    NEXT_TAB: (
-        ["Ctrl+Tab", "Alt+PgDown"],
-        ["Meta+Tab", "Ctrl+Shift+]", "Ctrl+Alt+PgDown"],
-    ),
-    PREV_TAB: (
-        ["Ctrl+Shift+Tab", "Alt+PgUp"],
-        ["Meta+Shift+Tab", "Ctrl+Shift+[", "Ctrl+Alt+PgUp"],
-    ),
+    NEXT_TAB: (["Ctrl+Tab"], ["Meta+Tab", "Ctrl+Shift+]"]),
+    PREV_TAB: (["Ctrl+Shift+Tab"], ["Meta+Shift+Tab", "Ctrl+Shift+["]),
     FIND: (["Ctrl+Shift+F"], ["Ctrl+F"]),
     # Ctrl+Insert / Shift+Insert are the older Windows and X11 gestures, still
     # muscle memory for a lot of people and free of any shell meaning.
@@ -153,19 +149,17 @@ def move_pane_to_slot_action(slot: int) -> str:
 _SHIFTED_DIGITS = ")!@#$%^&*("
 
 for _slot in TAB_SLOTS:
+    # A hedge, like SPLIT_RIGHT: the digit and the symbol above it are one
+    # keypress, and Qt may report either.
+    _digit, _symbol = str(_slot), _SHIFTED_DIGITS[_slot]
     _TABLE[tab_slot_action(_slot)] = (
-        # Alternatives, deliberately: Alt+N is GNOME Terminal's and
-        # Ctrl+Alt+N is Windows Terminal's, and people arrive here with one
-        # or the other already in their fingers. Neither collides with a
-        # shell binding, so supporting both costs nothing.
-        [f"Alt+{_slot}", f"Ctrl+Alt+{_slot}"],
+        # Not GNOME Terminal's Alt+N: Alt is for panes here.
+        [f"Ctrl+Shift+{_digit}", f"Ctrl+Shift+{_symbol}"],
         # Cmd+0 is already ZOOM_RESET, as in every Mac app.
         [f"Ctrl+{_slot}" if _slot else "Ctrl+Alt+0"],
     )
-    # With Shift the pane comes too. A hedge, like SPLIT_RIGHT: the digit and
-    # the symbol above it are one keypress, and Qt may report either. macOS
-    # needs Option as well, since Cmd+Shift+3, 4 and 5 take screenshots.
-    _digit, _symbol = str(_slot), _SHIFTED_DIGITS[_slot]
+    # With Alt in place of Ctrl the pane goes there. macOS needs Option as
+    # well, since Cmd+Shift+3, 4 and 5 take screenshots.
     _TABLE[move_pane_to_slot_action(_slot)] = (
         [f"Alt+Shift+{_digit}", f"Alt+Shift+{_symbol}"],
         [f"Ctrl+Alt+Shift+{_digit}", f"Ctrl+Alt+Shift+{_symbol}"],
