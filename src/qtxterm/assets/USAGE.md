@@ -55,16 +55,17 @@ button isn't available there - Qt only draws it alongside existing tabs.
 
 ## Split panes
 
-A tab can hold several panes side by side. Right-click a terminal and pick
-**Pane → Split Right** or **Split Down**, or use a keyboard chord -
-there are two pairs and either works:
+A tab can hold several panes side by side. Pick **Split Right** or **Split
+Down** from the **Pane** menu - in the menu bar, or on right-clicking a
+terminal or any pane's name - or use a keyboard chord. There are two pairs
+and either works:
 
 - `Ctrl+Shift+|` splits **right** - a vertical bar for a vertical divider
 - `Ctrl+Shift+_` splits **down** - an underscore for a horizontal one
 - `Alt+Shift++` splits right, `Alt+Shift+-` splits down, matching Windows
   Terminal
 
-Everything that rearranges panes lives under that one **Pane** group.
+Everything that rearranges panes lives in that one menu.
 Splits nest, so you can build columns of rows. Drag the divider to resize.
 
 A split pane starts **in the directory the pane it came from is in**, so
@@ -79,11 +80,10 @@ same kind** - splitting a browser gives a browser, splitting a terminal gives
 a terminal.
 
 **To mix the two in one tab** - a dev server beside the page it serves - use
-**File → New Pane** and pick **Terminal** or **Browser**, **Right** or
-**Down**. It splits the active pane, whichever kind that is. A terminal's
-right-click **Pane** menu has **Browser Right** and **Browser Down** as well.
-Right-clicking a web page shows Chromium's own menu, which you want for links
-and images, so in a browser pane use the File menu or the shortcuts.
+**Pane → Browser Right** or **Browser Down**. From a browser the same two
+entries read **Terminal Right** and **Terminal Down**. Right-clicking a web
+page shows Chromium's own menu, which you want for links and images, so for a
+browser use the menu bar, or right-click the pane's name.
 
 `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` move the keyboard between panes. They go by
 where panes actually sit on screen, not by the order they were created, so
@@ -111,15 +111,30 @@ instead, change **Pane names** in Preferences; to number panes from 0 like
 the tabs (`0:pwsh`, `1:bash`) rather than lettering them, change **Pane
 prefix**.
 
-**Pane → Move Left/Right** (labelled Up/Down in a stacked split) swaps the
-active pane with its neighbour. **Move to New Tab** pulls it out into a tab
-of its own - the usual fix for "I split the wrong one". Either way the
-pane keeps its shell, scrollback and running processes; only its container
-changes.
+### Moving panes
 
-Panes can't be dragged with the mouse. Neither can Windows Terminal's,
-iTerm2's or tmux's - it needs a custom drag-and-drop layer, and the menu
-commands cover the cases that actually come up.
+**Drag a pane by its name.** A highlight shows where it will land:
+
+| Drop it on | What happens |
+|---|---|
+| The edge of another pane | It moves to that side of it: left, right, above or below |
+| The middle of another pane | The two swap places |
+| Another tab | It joins that tab, beside the pane you last used there |
+| The empty part of the tab bar | It gets a tab of its own |
+
+`Esc` calls it off, as does letting go anywhere else.
+
+From the keyboard, `Alt+Shift+←` `→` `↑` `↓` swap the active pane with its
+neighbour in that direction, the same way `Alt` and an arrow moves between
+them. **Pane → Move Left**, **Right**, **Up** and **Down** do the same.
+
+**Pane → Move to Tab** sends the pane to another open tab, and **Move to New
+Tab** pulls it out into its own. A pane alone in its tab has no name to drag,
+so Move to Tab is how you join two tabs into one: a browser tab and the
+terminal it belongs with, say.
+
+However you move it, a pane keeps its shell, scrollback, page and running
+processes; only where it sits changes.
 
 **Pane → Close** (`Alt+Shift+W`) closes just that terminal; closing the last
 pane closes the tab. `Ctrl+Shift+W` still closes the whole tab, panes and
@@ -161,6 +176,7 @@ one or the other already in their fingers.
 | Split down | `Alt+Shift+-` | `Cmd+Shift+D` |
 | Close pane | `Alt+Shift+W` | `Cmd+Shift+W` |
 | Move between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` | `Cmd+Opt+←` and friends |
+| Move the pane itself | `Alt+Shift+←` `→` `↑` `↓` | `Cmd+Opt+Shift+←` and friends |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
 
 On Windows and Linux the splits have a second pair, `Ctrl+Shift+|` for right

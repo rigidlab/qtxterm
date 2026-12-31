@@ -16,6 +16,7 @@ from qtxterm.menu_prefs import (
     ContextMenuOrderStore,
     normalise_order,
 )
+from qtxterm.pane_menu import PaneMenu
 from qtxterm.preset_editor import PresetEditorDialog, editor_title
 from qtxterm.presets import (
     CATEGORY_COMMANDS,
@@ -26,7 +27,7 @@ from qtxterm.presets import (
     in_category,
 )
 from qtxterm.selection_actions import run_selection_action
-from qtxterm.terminal_tabs import PANE_BROWSER, TerminalTabWidget
+from qtxterm.terminal_tabs import TerminalTabWidget
 
 # Long enough to recognise what you highlighted, short enough not to turn the
 # menu into a text dump.
@@ -252,8 +253,8 @@ class TerminalContextMenu(QMenu):
         self._paste_action.triggered.connect(self._paste)
 
     def _add_pane_section(self) -> None:
-        self._pane_menu = add_submenu(self, SECTION_LABELS[SECTION_PANE])
-        self._build_pane_menu()
+        self._pane_menu = PaneMenu(SECTION_LABELS[SECTION_PANE], self._tabs, self)
+        self.addMenu(self._pane_menu)
 
     def _add_command_section(self) -> None:
         self._run_menu = add_submenu(self, SECTION_LABELS[SECTION_COMMAND])
@@ -266,51 +267,6 @@ class TerminalContextMenu(QMenu):
     def _add_selection_section(self) -> None:
         self._selection_menu = add_submenu(self, SECTION_LABELS[SECTION_SELECTION])
         self._build_selection_menu()
-
-    def _build_pane_menu(self) -> None:
-        """Everything that acts on the pane layout, in one group.
-
-        The labels drop their "Pane" prefix here - "Pane -> Move Left" reads
-        better than "Pane -> Move Pane Left", and grouping is what earns the
-        shorter names.
-        """
-        menu = self._pane_menu
-        self._split_right_action = menu.addAction("Split Right")
-        self._split_right_action.triggered.connect(
-            lambda: self._tabs.split_active(Qt.Orientation.Horizontal)
-        )
-        self._split_down_action = menu.addAction("Split Down")
-        self._split_down_action.triggered.connect(
-            lambda: self._tabs.split_active(Qt.Orientation.Vertical)
-        )
-        menu.addAction("Browser Right").triggered.connect(
-            lambda: self._tabs.split_active(
-                Qt.Orientation.Horizontal, kind=PANE_BROWSER
-            )
-        )
-        menu.addAction("Browser Down").triggered.connect(
-            lambda: self._tabs.split_active(Qt.Orientation.Vertical, kind=PANE_BROWSER)
-        )
-        menu.addSeparator()
-
-        self._move_pane_back_action = menu.addAction("Move Left")
-        self._move_pane_back_action.triggered.connect(
-            lambda: self._tabs.move_active_pane(forward=False)
-        )
-        self._move_pane_forward_action = menu.addAction("Move Right")
-        self._move_pane_forward_action.triggered.connect(
-            lambda: self._tabs.move_active_pane(forward=True)
-        )
-        self._pane_to_tab_action = menu.addAction("Move to New Tab")
-        self._pane_to_tab_action.triggered.connect(
-            self._tabs.move_active_pane_to_new_tab
-        )
-        self._rename_pane_action = menu.addAction("Rename...")
-        self._rename_pane_action.triggered.connect(self._rename_pane)
-        menu.addSeparator()
-
-        self._close_pane_action = menu.addAction("Close")
-        self._close_pane_action.triggered.connect(self._tabs.close_active_pane)
 
     def _build_selection_menu(self) -> None:
         menu = self._selection_menu
@@ -338,31 +294,9 @@ class TerminalContextMenu(QMenu):
         )
         self._selection_menu.setEnabled(bool(selection))
         self._preview_action.setText(selection_preview(selection))
-        self._refresh_pane_actions()
-
-    def _refresh_pane_actions(self) -> None:
-        """Label pane moves for the axis they actually move along.
-
-        "Move Left" in a stacked split would be a lie, so the labels follow
-        the splitter's orientation.
-        """
-        orientation = self._tabs.active_pane_orientation()
-        vertical = orientation is Qt.Orientation.Vertical
-        self._move_pane_back_action.setText("Move Up" if vertical else "Move Left")
-        self._move_pane_forward_action.setText(
-            "Move Down" if vertical else "Move Right"
-        )
-        self._move_pane_back_action.setEnabled(self._tabs.can_move_active_pane(False))
-        self._move_pane_forward_action.setEnabled(self._tabs.can_move_active_pane(True))
-        self._pane_to_tab_action.setEnabled(orientation is not None)
-        # The name is only shown in a split, so renaming a lone pane would
-        # look like it did nothing.
-        self._rename_pane_action.setEnabled(orientation is not None)
-
-    def _rename_pane(self) -> None:
-        pane = self._tabs.active_pane()
-        if pane is not None:
-            pane.prompt_rename()
+        # Nothing to run a command in while a browser is the active pane.
+        self._run_menu.setEnabled(terminal is not None)
+        self._pane_menu.refresh()
 
     def _run_on_selection(self, preset: Preset) -> None:
         terminal = self._tabs.active_terminal()

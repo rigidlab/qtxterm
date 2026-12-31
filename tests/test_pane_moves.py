@@ -1,0 +1,345 @@
+"""Moving panes: by dragging the name strip, by direction, and between tabs."""
+
+from __future__ import annotations
+
+import pytest
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PySide6.QtGui import QContextMenuEvent, QMouseEvent
+from PySide6.QtWidgets import QApplication
+
+from conftest import FakePtySession
+from qtxterm.pane_drag import DOWN, LEFT, RIGHT, UP, drop_side, side_rect
+from qtxterm.pane_menu import PaneMenu
+from qtxterm.terminal_tabs import PANE_BROWSER, TerminalTabWidget
+
+SIDE_BY_SIDE = Qt.Orientation.Horizontal
+STACKED = Qt.Orientation.Vertical
+PRESS = QEvent.Type.MouseButtonPress
+MOVE = QEvent.Type.MouseMove
+RELEASE = QEvent.Type.MouseButtonRelease
+
+
+@pytest.fixture
+def tabs(qtbot):
+    widget = TerminalTabWidget()
+    qtbot.addWidget(widget)
+    widget.resize(900, 600)
+    widget.show()
+    qtbot.waitExposed(widget)
+    yield widget
+    # Never leave the override cursor or event filter to the next test.
+    widget._pane_drag.cancel()
+
+
+def terminal(tabs, name="bash"):
+    return tabs.new_tab(shell=f"/bin/{name}", pty_session=FakePtySession())
+
+
+def split(tabs, qtbot, orientation=SIDE_BY_SIDE, name="zsh"):
+    pane = tabs.split_active(
+        orientation, shell=f"/bin/{name}", pty_session=FakePtySession()
+    )
+    qtbot.wait(20)
+    return pane
+
+
+def panes(tabs, index=0):
+    return tabs._panes_in(tabs.widget(index))
+
+
+def mouse(pane, kind, pos: QPoint, button=Qt.MouseButton.LeftButton) -> None:
+    """Deliver a mouse event to `pane`, at `pos` in its own coordinates."""
+    held = Qt.MouseButton.NoButton if kind == RELEASE else button
+    QApplication.sendEvent(
+        pane,
+        QMouseEvent(
+            kind,
+            QPointF(pos),
+            QPointF(pane.mapToGlobal(pos)),
+            Qt.MouseButton.NoButton if kind == MOVE else button,
+            held,
+            Qt.KeyboardModifier.NoModifier,
+        ),
+    )
+
+
+def grab(pane) -> None:
+    mouse(pane, PRESS, pane._strip_rect().center().toPoint())
+
+
+def drag(tabs, pane, to: QPoint) -> None:
+    """Drag `pane` by its name to `to`, in the tab widget's coordinates."""
+    grab(pane)
+    mouse(pane, MOVE, pane.mapFrom(tabs, to))
+    mouse(pane, RELEASE, pane.mapFrom(tabs, to))
+
+
+def point_in(tabs, pane, x: float, y: float) -> QPoint:
+    rect = tabs.pane_rect(pane)
+    return QPoint(
+        rect.left() + int(rect.width() * x), rect.top() + int(rect.height() * y)
+    )
+
+
+def test_drop_side_is_the_nearest_edge_and_nothing_in_the_middle() -> None:
+    rect = QRect(100, 100, 200, 100)
+    assert drop_side(rect, QPoint(110, 150)) == LEFT
+    assert drop_side(rect, QPoint(290, 150)) == RIGHT
+    assert drop_side(rect, QPoint(200, 105)) == UP
+    assert drop_side(rect, QPoint(200, 195)) == DOWN
+    assert drop_side(rect, QPoint(200, 150)) is None
+
+
+def test_the_highlight_covers_the_half_the_pane_will_take() -> None:
+    rect = QRect(100, 100, 200, 100)
+    assert side_rect(rect, LEFT) == QRect(100, 100, 100, 100)
+    assert side_rect(rect, RIGHT) == QRect(200, 100, 100, 100)
+    assert side_rect(rect, UP) == QRect(100, 100, 200, 50)
+    assert side_rect(rect, DOWN) == QRect(100, 150, 200, 50)
+    assert side_rect(rect, None) == rect
+
+
+@pytest.mark.parametrize(
+    ("x", "y", "orientation", "first"),
+    [
+        (0.05, 0.5, SIDE_BY_SIDE, "dragged"),
+        (0.95, 0.5, SIDE_BY_SIDE, "target"),
+        (0.5, 0.05, STACKED, "dragged"),
+        (0.5, 0.95, STACKED, "target"),
+    ],
+)
+def test_dropping_on_an_edge_puts_the_pane_on_that_side(
+    tabs, qtbot, x, y, orientation, first
+) -> None:
+    target = terminal(tabs)
+    dragged = split(tabs, qtbot)
+
+    drag(tabs, dragged, point_in(tabs, target, x, y))
+
+    expected = [dragged, target] if first == "dragged" else [target, dragged]
+    assert panes(tabs) == expected
+    assert tabs.widget(0).orientation() is orientation
+    assert tabs.active_pane() is dragged
+    assert tabs.tabText(0) == "0:bash"  # rearranging does not rename the tab
+    qtbot.wait(20)
+    assert all(pane.isVisible() and pane.width() > 100 for pane in expected)
+
+
+def test_dropping_in_the_middle_swaps(tabs, qtbot) -> None:
+    first = terminal(tabs)
+    second = split(tabs, qtbot)
+    third = split(tabs, qtbot, STACKED, "fish")
+
+    # Across splits: first is beside the stack that third is in.
+    drag(tabs, first, point_in(tabs, third, 0.5, 0.5))
+
+    assert panes(tabs) == [third, second, first]
+    assert tabs.active_pane() is first
+
+
+def test_dropping_on_another_tab_joins_it(tabs, qtbot) -> None:
+    other = terminal(tabs)
+    stays = terminal(tabs)
+    dragged = split(tabs, qtbot)
+    rect = tabs.tabBar().tabRect(0)
+
+    drag(tabs, dragged, tabs.tabBar().mapTo(tabs, rect.center()))
+
+    assert panes(tabs, 0) == [other, dragged]
+    assert panes(tabs, 1) == [stays]
+    assert tabs.currentIndex() == 0
+    assert tabs.active_pane() is dragged
+
+
+def test_dropping_beside_the_tabs_makes_a_new_one(tabs, qtbot) -> None:
+    stays = terminal(tabs)
+    dragged = split(tabs, qtbot)
+
+    drag(tabs, dragged, QPoint(tabs.tabBar().geometry().right() + 60, 8))
+
+    assert [tabs.widget(0), tabs.widget(1)] == [stays, dragged]
+
+
+def test_a_drag_shows_where_the_pane_would_land(tabs, qtbot) -> None:
+    target = terminal(tabs)
+    dragged = split(tabs, qtbot)
+    overlay = tabs._pane_drag._overlay
+
+    grab(dragged)
+    mouse(dragged, MOVE, dragged.mapFrom(tabs, point_in(tabs, target, 0.05, 0.5)))
+    assert overlay.isVisible()
+    assert overlay.geometry() == side_rect(tabs.pane_rect(target), LEFT)
+
+    # Over itself there is nowhere to go.
+    mouse(dragged, MOVE, dragged.rect().center())
+    assert overlay.isVisible() is False
+    mouse(dragged, RELEASE, dragged.rect().center())
+    assert panes(tabs) == [target, dragged]
+    assert QApplication.overrideCursor() is None
+
+
+def test_escape_calls_a_drag_off(tabs, qtbot) -> None:
+    target = terminal(tabs)
+    dragged = split(tabs, qtbot)
+    there = dragged.mapFrom(tabs, point_in(tabs, target, 0.05, 0.5))
+
+    grab(dragged)
+    mouse(dragged, MOVE, there)
+    # Real key routing, so this fails if a focused web view gets it first.
+    qtbot.keyClick(tabs.window().windowHandle(), Qt.Key.Key_Escape)
+    mouse(dragged, MOVE, there)
+    mouse(dragged, RELEASE, there)
+
+    assert panes(tabs) == [target, dragged]
+    assert tabs._pane_drag._overlay.isVisible() is False
+    assert QApplication.overrideCursor() is None
+
+
+def test_escape_is_left_to_the_shell_except_during_a_drag(tabs, qtbot) -> None:
+    target = terminal(tabs)
+    dragged = split(tabs, qtbot)
+    escape = tabs._pane_drag._escape
+    assert escape.isEnabled() is False
+
+    drag(tabs, dragged, point_in(tabs, target, 0.5, 0.5))
+
+    assert escape.isEnabled() is False
+
+
+def test_dragging_across_a_web_page(tabs, qtbot) -> None:
+    """With events running: watching them all for Escape crashed here."""
+    terminal(tabs)
+    browser = tabs.split_active(kind=PANE_BROWSER, url="about:blank")
+    dragged = split(tabs, qtbot, STACKED)
+    grab(dragged)
+    for y in (0.1, 0.5, 0.9):
+        mouse(dragged, MOVE, dragged.mapFrom(tabs, point_in(tabs, browser, 0.5, y)))
+        qtbot.wait(100)
+    mouse(dragged, RELEASE, dragged.mapFrom(tabs, point_in(tabs, browser, 0.5, 0.05)))
+    qtbot.wait(100)
+
+    assert panes(tabs)[1:] == [dragged, browser]
+
+
+def test_a_dragged_pane_can_close_under_the_pointer(tabs, qtbot) -> None:
+    """Its shell may exit at any moment."""
+    target = terminal(tabs)
+    dragged = split(tabs, qtbot)
+    grab(dragged)
+    mouse(dragged, MOVE, dragged.mapFrom(tabs, point_in(tabs, target, 0.05, 0.5)))
+
+    tabs.close_pane(dragged)
+
+    assert tabs._pane_drag.is_active is False
+    assert tabs._pane_drag._overlay.isVisible() is False
+    assert QApplication.overrideCursor() is None
+
+
+def test_a_click_on_the_name_only_activates_the_pane(tabs, qtbot) -> None:
+    first = terminal(tabs)
+    second = split(tabs, qtbot)
+    assert tabs.active_pane() is second
+
+    centre = first._strip_rect().center().toPoint()
+    mouse(first, PRESS, centre)
+    mouse(first, MOVE, centre + QPoint(2, 1))
+    mouse(first, RELEASE, centre + QPoint(2, 1))
+
+    assert tabs.active_pane() is first
+    assert panes(tabs) == [first, second]
+
+
+def test_moving_by_direction_crosses_splits_and_keeps_sizes(tabs, qtbot) -> None:
+    left = terminal(tabs)
+    top = split(tabs, qtbot)
+    bottom = split(tabs, qtbot, STACKED, "fish")
+    tabs.widget(0).setSizes([600, 300])
+    sizes = tabs.widget(0).sizes()
+
+    assert tabs.active_pane() is bottom
+    assert tabs.move_active_pane(-1, 0) is True
+
+    assert panes(tabs) == [bottom, top, left]
+    assert tabs.widget(0).sizes() == sizes
+    assert tabs.active_pane() is bottom
+    assert [pane.pane_label for pane in panes(tabs)] == ["a:fish", "b:zsh", "c:bash"]
+    # Already at the edge.
+    assert tabs.move_active_pane(-1, 0) is False
+
+
+def test_a_lone_browser_tab_can_join_a_terminal(tabs, qtbot) -> None:
+    shell = terminal(tabs)
+    browser = tabs.new_browser_tab(url="about:blank")
+    assert tabs.count() == 2
+
+    assert tabs.move_pane_to_tab(browser, tabs.widget(0)) is True
+
+    assert tabs.count() == 1
+    assert panes(tabs) == [shell, browser]
+    assert tabs.active_pane() is browser
+    assert set(tabs._auto_titles) == {tabs.widget(0)}
+
+
+def test_moving_a_pane_keeps_a_renamed_tabs_name(tabs, qtbot) -> None:
+    target = terminal(tabs)
+    dragged = split(tabs, qtbot)
+    tabs.rename_tab(0, "work")
+
+    tabs.move_pane_beside(dragged, target, STACKED, before=True)
+
+    assert tabs.tabText(0) == "0:work"
+
+
+def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
+    menu = PaneMenu("Pane", tabs)
+    qtbot.addWidget(menu)
+
+    def enabled() -> set[str]:
+        menu.refresh()
+        return {a.text() for a in menu.actions() if a.text() and a.isEnabled()}
+
+    assert enabled() == set()
+    terminal(tabs)
+    alone = {"Split Right", "Split Down", "Browser Right", "Browser Down", "Close"}
+    assert enabled() == alone
+
+    tabs.split_active(kind=PANE_BROWSER, url="about:blank")
+    qtbot.wait(20)
+    assert enabled() == {
+        "Split Right",
+        "Split Down",
+        "Terminal Right",
+        "Terminal Down",
+        "Move Left",
+        "Move to New Tab",
+        "Rename...",
+        "Close",
+    }
+
+    terminal(tabs, "zsh")
+    assert enabled() == alone | {"Move to Tab"}
+    assert [a.text() for a in menu._tab_menu.actions()] == ["0:bash"]
+    menu._tab_menu.actions()[0].trigger()
+    assert tabs.count() == 1
+    assert len(panes(tabs)) == 3
+
+
+def test_right_clicking_a_name_asks_for_the_menu(tabs, qtbot) -> None:
+    """The only right-click route in a browser, whose page has its own menu."""
+    terminal(tabs)
+    browser = tabs.split_active(kind=PANE_BROWSER, url="about:blank")
+    qtbot.wait(20)
+    tabs.focus_pane_in_direction(-1, 0)
+
+    pos = browser._strip_rect().center().toPoint()
+    mouse(browser, PRESS, pos, Qt.MouseButton.RightButton)
+    with qtbot.waitSignal(tabs.context_menu_requested, timeout=1000) as blocker:
+        QApplication.sendEvent(
+            browser,
+            QContextMenuEvent(
+                QContextMenuEvent.Reason.Mouse, pos, browser.mapToGlobal(pos)
+            ),
+        )
+
+    assert blocker.args == [browser.mapToGlobal(pos)]
+    assert tabs.active_pane() is browser

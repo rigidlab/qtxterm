@@ -71,6 +71,10 @@ FOCUS_PANE_LEFT = "focus_pane_left"
 FOCUS_PANE_RIGHT = "focus_pane_right"
 FOCUS_PANE_UP = "focus_pane_up"
 FOCUS_PANE_DOWN = "focus_pane_down"
+MOVE_PANE_LEFT = "move_pane_left"
+MOVE_PANE_RIGHT = "move_pane_right"
+MOVE_PANE_UP = "move_pane_up"
+MOVE_PANE_DOWN = "move_pane_down"
 
 # action -> (Windows/Linux, macOS). Both are lists because one action often
 # needs several spellings to be reachable at all.
@@ -117,6 +121,11 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     FOCUS_PANE_RIGHT: (["Alt+Right"], ["Ctrl+Alt+Right"]),
     FOCUS_PANE_UP: (["Alt+Up"], ["Ctrl+Alt+Up"]),
     FOCUS_PANE_DOWN: (["Alt+Down"], ["Ctrl+Alt+Down"]),
+    # The focus chords with Shift held: same direction, but take the pane along.
+    MOVE_PANE_LEFT: (["Alt+Shift+Left"], ["Ctrl+Alt+Shift+Left"]),
+    MOVE_PANE_RIGHT: (["Alt+Shift+Right"], ["Ctrl+Alt+Shift+Right"]),
+    MOVE_PANE_UP: (["Alt+Shift+Up"], ["Ctrl+Alt+Shift+Up"]),
+    MOVE_PANE_DOWN: (["Alt+Shift+Down"], ["Ctrl+Alt+Shift+Down"]),
 }
 
 # How many tabs are reachable by number. The ninth means "the last tab",
@@ -195,6 +204,10 @@ ACTION_LABELS = {
     FOCUS_PANE_RIGHT: "Focus pane right",
     FOCUS_PANE_UP: "Focus pane up",
     FOCUS_PANE_DOWN: "Focus pane down",
+    MOVE_PANE_LEFT: "Move pane left",
+    MOVE_PANE_RIGHT: "Move pane right",
+    MOVE_PANE_UP: "Move pane up",
+    MOVE_PANE_DOWN: "Move pane down",
 }
 
 for _slot in range(1, TAB_SLOTS + 1):

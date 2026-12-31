@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QFont, QFontMetrics, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QInputDialog, QWidget
+from PySide6.QtWidgets import QApplication, QInputDialog, QToolTip, QWidget
 
 from qtxterm.appearance import (
     DEFAULT_PANE_LABEL_POSITION,
@@ -64,8 +64,19 @@ class PaneWidget(QWidget):
     the same whatever the pane contains.
     """
 
+    # Right-clicked. A global position, so a listener can pop a menu up
+    # without knowing where this widget sits.
+    context_menu_requested = Signal(QPoint)
+    # The name strip was pressed, then perhaps dragged. Positions are in the
+    # pane's own coordinates, and can be well outside it.
+    strip_pressed = Signal()
+    drag_moved = Signal(QPoint)
+    drag_finished = Signal(QPoint)
+
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self._press_pos: QPoint | None = None
+        self._dragging = False
         self._is_active_pane = False
         self._in_split = False
         self._number = 0
@@ -198,9 +209,63 @@ class PaneWidget(QWidget):
         else:
             layout.setContentsMargins(border, strip, border, border)
 
+    def _in_strip(self, pos: QPointF) -> bool:
+        return self._in_split and self._strip_rect().contains(pos)
+
+    def mousePressEvent(self, event) -> None:
+        if not self._in_strip(event.position()):
+            super().mousePressEvent(event)
+            return
+        self.strip_pressed.emit()
+        if event.button() is Qt.MouseButton.LeftButton:
+            self._press_pos = event.position().toPoint()
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._press_pos is None:
+            super().mouseMoveEvent(event)
+            return
+        pos = event.position().toPoint()
+        if not self._dragging:
+            # A click that wobbles is not a drag.
+            distance = (pos - self._press_pos).manhattanLength()
+            if distance < QApplication.startDragDistance():
+                return
+            self._dragging = True
+        self.drag_moved.emit(pos)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() is not Qt.MouseButton.LeftButton or self._press_pos is None:
+            super().mouseReleaseEvent(event)
+            return
+        dragged = self._dragging
+        self.cancel_drag()
+        if dragged:
+            self.drag_finished.emit(event.position().toPoint())
+
+    def cancel_drag(self) -> None:
+        """Ignore the rest of the drag in progress, if there is one."""
+        self._press_pos = None
+        self._dragging = False
+
+    def contextMenuEvent(self, event) -> None:
+        if self._in_strip(QPointF(event.pos())):
+            self.context_menu_requested.emit(event.globalPos())
+            return
+        super().contextMenuEvent(event)
+
+    def event(self, event) -> bool:
+        # By hand rather than setToolTip(), which would show it over the
+        # pane's content too.
+        if event.type() == QEvent.Type.ToolTip and self._in_strip(QPointF(event.pos())):
+            QToolTip.showText(
+                event.globalPos(), "Drag to move, double-click to rename", self
+            )
+            return True
+        return super().event(event)
+
     def mouseDoubleClickEvent(self, event) -> None:
         """Double-clicking the name renames the pane, like a tab."""
-        if self._in_split and self._strip_rect().contains(event.position()):
+        if self._in_strip(event.position()):
             self.prompt_rename()
             return
         super().mouseDoubleClickEvent(event)

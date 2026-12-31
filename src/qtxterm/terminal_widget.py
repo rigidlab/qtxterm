@@ -79,9 +79,6 @@ class TerminalWidget(PaneWidget):
     # `exited`, which only tells the page to print a line: this one is
     # what decides whether the pane closes itself.
     process_exited = Signal(int)
-    # Global position, so a listener can pop a menu up without knowing where
-    # this widget sits.
-    context_menu_requested = Signal(QPoint)
 
     def __init__(
         self,

@@ -26,6 +26,23 @@ def make_tabs(qtbot) -> TerminalTabWidget:
     return tabs
 
 
+@pytest.fixture(autouse=True)
+def fake_shells(monkeypatch) -> None:
+    """Keep anything not given a PtySession from starting a real shell.
+
+    One left running reports its output into whichever test comes next.
+    """
+    monkeypatch.setattr(terminal_widget, "create_pty_session", FakePtySession)
+
+
+def show_laid_out(tabs: TerminalTabWidget, qtbot) -> None:
+    """Give the panes real positions, for anything that goes by geometry."""
+    tabs.resize(900, 600)
+    tabs.show()
+    qtbot.waitExposed(tabs)
+    qtbot.wait(20)
+
+
 def make_appearance_store(tmp_path: Path) -> AppearanceStore:
     settings = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
     return AppearanceStore(settings)
@@ -770,7 +787,7 @@ def test_a_browser_pane_moved_to_a_new_tab_names_that_tab(qtbot) -> None:
     tabs, terminal, browser = mixed_tab(qtbot)
     browser._on_url_changed(QUrl("https://example.com/"))
 
-    tabs.move_active_pane_to_new_tab()
+    tabs.move_pane_to_new_tab(tabs.active_pane())
 
     assert [tabs.widget(i) for i in range(2)] == [terminal, browser]
     assert tabs.tabText(0) == "0:bash"
@@ -820,50 +837,12 @@ def test_a_browser_pane_can_be_closed_and_moved(qtbot) -> None:
     splitter = tabs.widget(0)
     assert [splitter.widget(i) for i in range(2)] == [first, second]
 
-    assert tabs.move_active_pane(forward=False) is True
+    show_laid_out(tabs, qtbot)
+    assert tabs.move_active_pane(-1, 0) is True
     assert [splitter.widget(i) for i in range(2)] == [second, first]
 
     tabs.close_active_pane()
     assert tabs.widget(0) is first
-
-
-def test_move_pane_swaps_with_its_neighbour(qtbot) -> None:
-    tabs = make_tabs(qtbot)
-    first = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
-    second = tabs.split_active(Qt.Orientation.Horizontal, pty_session=FakePtySession())
-    splitter = tabs.widget(0)
-    assert [splitter.widget(i) for i in range(2)] == [first, second]
-
-    assert tabs.move_active_pane(forward=False) is True
-
-    assert [splitter.widget(i) for i in range(2)] == [second, first]
-
-
-def test_move_pane_stops_at_the_edges(qtbot) -> None:
-    tabs = make_tabs(qtbot)
-    tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
-    tabs.split_active(Qt.Orientation.Horizontal, pty_session=FakePtySession())
-
-    assert tabs.can_move_active_pane(forward=True) is False
-    assert tabs.move_active_pane(forward=True) is False
-    assert tabs.can_move_active_pane(forward=False) is True
-
-
-def test_move_pane_is_unavailable_without_a_split(qtbot) -> None:
-    tabs = make_tabs(qtbot)
-    tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
-
-    assert tabs.active_pane_orientation() is None
-    assert tabs.can_move_active_pane(forward=True) is False
-    assert tabs.move_active_pane(forward=True) is False
-
-
-def test_active_pane_orientation_follows_the_splitter(qtbot) -> None:
-    tabs = make_tabs(qtbot)
-    tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
-    tabs.split_active(Qt.Orientation.Vertical, pty_session=FakePtySession())
-
-    assert tabs.active_pane_orientation() is Qt.Orientation.Vertical
 
 
 def test_move_pane_to_new_tab_keeps_the_terminal_alive(qtbot) -> None:
@@ -874,7 +853,7 @@ def test_move_pane_to_new_tab_keeps_the_terminal_alive(qtbot) -> None:
         Qt.Orientation.Horizontal, shell="/bin/zsh", pty_session=pty_b
     )
 
-    moved = tabs.move_active_pane_to_new_tab()
+    moved = tabs.move_pane_to_new_tab(tabs.active_pane())
 
     assert moved is second
     assert tabs.count() == 2
@@ -888,7 +867,7 @@ def test_move_pane_to_new_tab_needs_more_than_one_pane(qtbot) -> None:
     tabs = make_tabs(qtbot)
     tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
 
-    assert tabs.move_active_pane_to_new_tab() is None
+    assert tabs.move_pane_to_new_tab(tabs.active_pane()) is None
     assert tabs.count() == 1
 
 
@@ -965,16 +944,7 @@ def test_run_macro_splits_instead_of_opening_a_tab(qtbot) -> None:
     assert len(tabs._panes_in(tabs.widget(0))) == 3
 
 
-@pytest.fixture
-def fake_shells(monkeypatch) -> None:
-    """Keep run_macro(), which takes no PtySession, from starting real shells.
-
-    One left running reports its output into whichever test comes next.
-    """
-    monkeypatch.setattr(terminal_widget, "create_pty_session", FakePtySession)
-
-
-def test_run_macro_opens_browsers_beside_terminals(qtbot, fake_shells) -> None:
+def test_run_macro_opens_browsers_beside_terminals(qtbot) -> None:
     tabs = make_tabs(qtbot)
 
     opened = tabs.run_macro(
@@ -993,9 +963,7 @@ def test_run_macro_opens_browsers_beside_terminals(qtbot, fake_shells) -> None:
     assert tabs.widget(1) is page_tab
 
 
-def test_run_macro_waits_for_the_pages_it_opens(
-    qtbot, monkeypatch, fake_shells
-) -> None:
+def test_run_macro_waits_for_the_pages_it_opens(qtbot, monkeypatch) -> None:
     """The server is usually started by the same Macro, so it is not up yet."""
     tabs = make_tabs(qtbot)
     waited = []
@@ -1083,8 +1051,8 @@ def _nested_layout(qtbot, tabs):
     bottom = tabs.split_active(Qt.Orientation.Vertical, pty_session=FakePtySession())
     qtbot.waitUntil(
         lambda: (
-            tabs._pane_rect(left).width() > 0
-            and tabs._pane_rect(top).top() < tabs._pane_rect(bottom).top()
+            tabs.pane_rect(left).width() > 0
+            and tabs.pane_rect(top).top() < tabs.pane_rect(bottom).top()
         ),
         timeout=5000,
     )
@@ -1652,7 +1620,8 @@ def test_a_lone_pane_has_no_label(qtbot) -> None:
 def test_pane_numbers_follow_screen_position_after_a_move(qtbot) -> None:
     tabs, first, second = split_pair(qtbot)
 
-    assert tabs.move_active_pane(forward=False) is True
+    show_laid_out(tabs, qtbot)
+    assert tabs.move_active_pane(-1, 0) is True
 
     assert second.pane_label == "a:bash"
     assert first.pane_label == "b:bash"
@@ -1689,7 +1658,7 @@ def test_a_pane_keeps_its_name_when_moved_to_a_new_tab(qtbot) -> None:
     first.focus_pane()
     tabs._on_focus_changed(None, first)
 
-    moved = tabs.move_active_pane_to_new_tab()
+    moved = tabs.move_pane_to_new_tab(tabs.active_pane())
 
     assert moved is first
     assert first.custom_name == "server"

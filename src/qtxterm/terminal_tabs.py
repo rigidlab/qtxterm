@@ -26,6 +26,7 @@ from qtxterm.browser_widget import BrowserWidget
 from qtxterm.exit_prefs import PaneExitStore, should_close
 from qtxterm.keybindings import KeybindingStore
 from qtxterm.pane import PaneWidget
+from qtxterm.pane_drag import PaneDrag
 from qtxterm.presets import STEP_RIGHT, STEP_TAB, macro_steps
 from qtxterm.pty_backend import PtySession, default_shell
 from qtxterm.shell_prefs import ShellPreferenceStore
@@ -62,6 +63,7 @@ class TerminalTabWidget(QTabWidget):
         self._exit_store = exit_store
         self._keybinding_store = keybinding_store
         self._shortcuts: list[QShortcut] = []
+        self._pane_drag = PaneDrag(self)
         # Two layers: the automatic name (shell name, or a browser tab's
         # host) and an optional user-set one that overrides it. Kept apart so
         # a rename isn't silently overwritten the next time the automatic name
@@ -183,6 +185,10 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.FOCUS_PANE_RIGHT, lambda: self.focus_pane_in_direction(1, 0))
         register(shortcuts.FOCUS_PANE_UP, lambda: self.focus_pane_in_direction(0, -1))
         register(shortcuts.FOCUS_PANE_DOWN, lambda: self.focus_pane_in_direction(0, 1))
+        register(shortcuts.MOVE_PANE_LEFT, lambda: self.move_active_pane(-1, 0))
+        register(shortcuts.MOVE_PANE_RIGHT, lambda: self.move_active_pane(1, 0))
+        register(shortcuts.MOVE_PANE_UP, lambda: self.move_active_pane(0, -1))
+        register(shortcuts.MOVE_PANE_DOWN, lambda: self.move_active_pane(0, 1))
         for slot in range(1, shortcuts.TAB_SLOTS + 1):
             register(
                 shortcuts.tab_slot_action(slot),
@@ -216,7 +222,7 @@ class TerminalTabWidget(QTabWidget):
         widget.title_changed.connect(
             lambda title, w=widget: self._update_tab_tooltip(w, title)
         )
-        widget.context_menu_requested.connect(self.context_menu_requested)
+        self._wire_pane(widget)
         widget.process_exited.connect(
             lambda code, w=widget: self._on_process_exited(w, code)
         )
@@ -246,7 +252,23 @@ class TerminalTabWidget(QTabWidget):
         widget.title_changed.connect(
             lambda title, w=widget: self._update_tab_tooltip(w, title)
         )
+        self._wire_pane(widget)
         return widget
+
+    def _wire_pane(self, pane: PaneWidget) -> None:
+        """What every pane needs, whatever is in it."""
+        pane.context_menu_requested.connect(self.context_menu_requested)
+        pane.strip_pressed.connect(lambda p=pane: self.activate_pane(p))
+        self._pane_drag.watch(pane)
+
+    def activate_pane(self, pane: PaneWidget) -> None:
+        """Make `pane` the active one in its tab, and give it the keyboard."""
+        index = self.tab_index_of(pane)
+        if index == -1:
+            return
+        self._focused_panes[self.widget(index)] = pane
+        pane.focus_pane()
+        self._refresh_pane_indicators()
 
     def _add_tab(self, widget):
         self._auto_titles[widget] = widget.default_title
@@ -320,6 +342,8 @@ class TerminalTabWidget(QTabWidget):
         widget = self.widget(index)
         if widget is None:
             return
+        # A pane being dragged may be in it, and would never be released.
+        self._pane_drag.cancel()
         # Every pane, not the tab's root widget: once a tab is split its root
         # is a QSplitter, which has no shutdown(). Calling it there raised
         # before removeTab() ever ran, so the tab stayed open and its shells
@@ -435,12 +459,29 @@ class TerminalTabWidget(QTabWidget):
             return None
 
         new_terminal = self._pane_beside(terminal, kind, shell, pty_session, url)
+        self._insert_beside(terminal, new_terminal, orientation)
+        return new_terminal
+
+    def _insert_beside(
+        self,
+        target: PaneWidget,
+        pane: PaneWidget,
+        orientation: Qt.Orientation,
+        before: bool = False,
+    ) -> None:
+        """Put `pane`, which is in no tab, next to `target` and focus it.
+
+        The two share the space `target` had. `before` puts the pane on the
+        left of it, or above.
+        """
+        index = self.tab_index_of(target)
+        pair = (pane, target) if before else (target, pane)
         splitter = QSplitter(orientation)
         # Panes start even; without this the new one can open at zero width.
         splitter.setChildrenCollapsible(False)
 
-        parent = terminal.parentWidget()
-        if terminal is self.widget(index):
+        parent = target.parentWidget()
+        if target is self.widget(index):
             # Detach the tab *before* reparenting: adding the terminal to the
             # splitter pulls it out of the tab widget's stack on its own, and
             # a removeTab() after that acts on an already-mangled tab, which
@@ -449,13 +490,13 @@ class TerminalTabWidget(QTabWidget):
             tooltip = self.tabToolTip(index)
             self.removeTab(index)
 
-            splitter.addWidget(terminal)
-            splitter.addWidget(new_terminal)
+            for member in pair:
+                splitter.addWidget(member)
 
             for store in (self._auto_titles, self._custom_titles):
-                if terminal in store:
-                    store[splitter] = store.pop(terminal)
-            self._focused_panes.pop(terminal, None)
+                if target in store:
+                    store[splitter] = store.pop(target)
+            self._focused_panes.pop(target, None)
 
             self.insertTab(index, splitter, "")
             self.setTabToolTip(index, tooltip)
@@ -463,10 +504,10 @@ class TerminalTabWidget(QTabWidget):
                 self.setCurrentIndex(index)
             self._renumber()
         else:
-            at = parent.indexOf(terminal)
+            at = parent.indexOf(target)
             sizes = parent.sizes()
-            splitter.addWidget(terminal)
-            splitter.addWidget(new_terminal)
+            for member in pair:
+                splitter.addWidget(member)
             parent.insertWidget(at, splitter)
             parent.setSizes(sizes)
 
@@ -486,16 +527,16 @@ class TerminalTabWidget(QTabWidget):
         # Again once the layout has run: at this point the splitter has just
         # been inserted and has no geometry, so its extent is 0 and there is
         # nothing to divide yet.
-        QTimer.singleShot(0, lambda s=splitter: self._even_out(s))
-        self._focused_panes[self.widget(index)] = new_terminal
+        # Tied to the splitter, which another move may delete before then.
+        QTimer.singleShot(0, splitter, lambda s=splitter: self._even_out(s))
+        self._focused_panes[self.widget(index)] = pane
         self._refresh_pane_indicators()
         self._schedule_background_refresh()
         # Qt leaves focus on the tab bar after the tab surgery above, which
         # is worse than it sounds: the new pane looks active and swallows
         # nothing, while arrow keys reach the QTabBar and switch *tabs*. The
         # pane you just made is the one you want to type in, so focus it.
-        new_terminal.focus_pane()
-        return new_terminal
+        pane.focus_pane()
 
     @staticmethod
     def _even_out(splitter: QSplitter) -> None:
@@ -520,67 +561,115 @@ class TerminalTabWidget(QTabWidget):
             share = extent // splitter.count()
             splitter.setSizes([share] * splitter.count())
 
-    def active_pane_orientation(self) -> Qt.Orientation | None:
-        """How the focused pane's splitter arranges it, or None if unsplit.
+    def move_active_pane(self, dx: int, dy: int) -> bool:
+        """Swap the active pane with its neighbour in a direction.
 
-        Callers use it to label a move as left/right vs up/down.
+        By where panes are on screen, like Alt+Arrow, so it also works
+        between panes in different splits.
         """
-        pane = self.active_pane()
-        parent = pane.parentWidget() if pane else None
-        return parent.orientation() if isinstance(parent, QSplitter) else None
-
-    def can_move_active_pane(self, forward: bool) -> bool:
-        pane = self.active_pane()
-        parent = pane.parentWidget() if pane else None
-        if not isinstance(parent, QSplitter):
+        neighbour = self.pane_in_direction(dx, dy)
+        if neighbour is None:
             return False
-        target = parent.indexOf(pane) + (1 if forward else -1)
-        return 0 <= target < parent.count()
+        return self.swap_panes(self.active_pane(), neighbour)
 
-    def move_active_pane(self, forward: bool) -> bool:
-        """Swap the focused pane with its neighbour in the same splitter.
+    def swap_panes(self, pane: PaneWidget, other: PaneWidget) -> bool:
+        """Exchange two panes of one tab, and focus the first.
 
-        The size list is left alone on purpose: positions keep their widths
-        and the panes trade places, rather than each pane dragging its size
-        along and shuffling the layout.
+        Positions keep their sizes and the panes trade places, rather than
+        each pane dragging its size along and shuffling the layout.
         """
-        if not self.can_move_active_pane(forward):
+        index = self.tab_index_of(pane)
+        if pane is other or index == -1 or self.tab_index_of(other) != index:
             return False
-        pane = self.active_pane()
-        parent = pane.parentWidget()
-        sizes = parent.sizes()
-        parent.insertWidget(parent.indexOf(pane) + (1 if forward else -1), pane)
-        pane.show()
-        parent.setSizes(sizes)
-        # Numbers follow position, so a swap renumbers both panes.
-        self._refresh_pane_indicators()
+        here, there = pane.parentWidget(), other.parentWidget()
+        sizes = [(splitter, splitter.sizes()) for splitter in (here, there)]
+        # Holds the first place while the panes change over.
+        hole = QWidget()
+        here.replaceWidget(here.indexOf(pane), hole)
+        there.replaceWidget(there.indexOf(other), pane)
+        here.replaceWidget(here.indexOf(hole), other)
+        hole.deleteLater()
+        for moved in (pane, other):
+            moved.show()
+        for splitter, before in sizes:
+            splitter.setSizes(before)
+        # Names follow position, so a swap reletters both panes.
+        self.activate_pane(pane)
+        self._schedule_background_refresh()
         return True
 
-    def move_active_pane_to_new_tab(self) -> TerminalWidget | None:
-        """Pull the focused pane out into a tab of its own.
+    def _detach_pane(self, pane: PaneWidget) -> None:
+        """Take a pane out of its tab, still running, for it to go elsewhere.
 
-        The common "I put this in the wrong place" fix, and much cheaper than
-        dragging panes around: the pane keeps its shell, scrollback and PTY,
-        it just changes container.
+        The tab goes too if that was its only pane.
         """
-        pane = self.active_pane()
-        if pane is None:
-            return None
         index = self.tab_index_of(pane)
-        if index == -1 or len(self._panes_in(self.widget(index))) <= 1:
-            return None
-
-        terminal = pane
-        terminal.setParent(None)
-        remaining = self._panes_in(self.widget(index))
-        if remaining:
-            self._focused_panes[self.widget(index)] = remaining[0]
+        root = self.widget(index)
+        if root is pane:
+            self.removeTab(index)
+            for store in (self._auto_titles, self._custom_titles, self._focused_panes):
+                store.pop(pane, None)
+            pane.setParent(None)
+            self._renumber()
+            return
+        pane.setParent(None)
+        self._focused_panes[root] = self._panes_in(root)[0]
         self._collapse_single_child_splitters(index)
 
-        self._add_tab(terminal)
-        terminal.show()
+    def move_pane_beside(
+        self,
+        pane: PaneWidget,
+        target: PaneWidget,
+        orientation: Qt.Orientation,
+        before: bool = False,
+    ) -> bool:
+        """Move a pane next to another one, in this tab or a different one.
+
+        It keeps its shell or page; only where it sits changes.
+        """
+        source, destination = self.tab_index_of(pane), self.tab_index_of(target)
+        if pane is target or -1 in (source, destination):
+            return False
+        # Rearranging a tab should not rename it, though it empties and
+        # refills it on the way.
+        title = self._auto_titles.get(self.widget(source))
+        self._detach_pane(pane)
+        self._insert_beside(target, pane, orientation, before)
+        index = self.tab_index_of(target)
+        if source == destination and title is not None:
+            self._set_tab_title(self.widget(index), title)
+        self.setCurrentIndex(index)
+        self.activate_pane(pane)
+        return True
+
+    def move_pane_to_tab(self, pane: PaneWidget | None, root: QWidget) -> bool:
+        """Move a pane into another tab, beside the pane last used there.
+
+        Takes the tab's root widget rather than its index, which would be
+        out of date if a tab closed in the meantime.
+        """
+        index = self.indexOf(root)
+        if pane is None or index in (-1, self.tab_index_of(pane)):
+            return False
+        panes = self._panes_in(root)
+        target = self._focused_panes.get(root)
+        if target not in panes:
+            target = panes[0]
+        return self.move_pane_beside(pane, target, Qt.Orientation.Horizontal)
+
+    def move_pane_to_new_tab(self, pane: PaneWidget | None) -> PaneWidget | None:
+        """Pull a pane out into a tab of its own.
+
+        The pane keeps its shell, scrollback and PTY; it just changes
+        container. None if it already has a tab to itself.
+        """
+        if pane is None or self.tab_index_of(pane) in (-1, self.indexOf(pane)):
+            return None
+        self._detach_pane(pane)
+        self._add_tab(pane)
+        pane.show()
         self._refresh_pane_indicators()
-        return terminal
+        return pane
 
     def close_active_pane(self) -> None:
         """Close the focused pane; the last pane closes the whole tab."""
@@ -599,6 +688,7 @@ class TerminalTabWidget(QTabWidget):
         if index == -1:
             return
 
+        self._pane_drag.cancel()
         siblings = self._panes_in(self.widget(index))
         if len(siblings) <= 1:
             self.close_tab_at(index)
@@ -786,7 +876,7 @@ class TerminalTabWidget(QTabWidget):
         pane = self.active_pane()
         return pane if isinstance(pane, TerminalWidget) else None
 
-    def _pane_rect(self, pane: PaneWidget) -> QRect:
+    def pane_rect(self, pane: PaneWidget) -> QRect:
         """A pane's geometry in this widget's coordinates.
 
         Mapped rather than read directly so panes nested at different depths
@@ -794,8 +884,18 @@ class TerminalTabWidget(QTabWidget):
         """
         return QRect(pane.mapTo(self, pane.rect().topLeft()), pane.size())
 
+    def panes_in_current_tab(self) -> list[PaneWidget]:
+        return self._panes_in(self.currentWidget())
+
     def focus_pane_in_direction(self, dx: int, dy: int) -> PaneWidget | None:
-        """Move the keyboard to the neighbouring pane in a direction.
+        """Move the keyboard to the neighbouring pane in a direction."""
+        best = self.pane_in_direction(dx, dy)
+        if best is not None:
+            self.activate_pane(best)
+        return best
+
+    def pane_in_direction(self, dx: int, dy: int) -> PaneWidget | None:
+        """The active pane's neighbour in a direction, if it has one.
 
         Geometry, not tree order: `dx`/`dy` are a unit direction and panes are
         compared by where they sit on screen, so Alt+Right in a nested split
@@ -812,18 +912,17 @@ class TerminalTabWidget(QTabWidget):
         an exact tie still resolves the same way every time.
         """
         current = self.active_pane()
-        tab = self.currentWidget()
-        panes = self._panes_in(tab)
+        panes = self.panes_in_current_tab()
         if current is None or len(panes) < 2:
             return None
 
-        origin = self._pane_rect(current)
+        origin = self.pane_rect(current)
         best: PaneWidget | None = None
         best_score: tuple[int, int, int, int] | None = None
         for pane in panes:
             if pane is current:
                 continue
-            rect = self._pane_rect(pane)
+            rect = self.pane_rect(pane)
             if dx:
                 along = (rect.center().x() - origin.center().x()) * dx
                 overlap = min(rect.bottom(), origin.bottom()) - max(
@@ -843,11 +942,6 @@ class TerminalTabWidget(QTabWidget):
             if best_score is None or score < best_score:
                 best, best_score = pane, score
 
-        if best is None:
-            return None
-        self._focused_panes[tab] = best
-        best.focus_pane()
-        self._refresh_pane_indicators()
         return best
 
     def _on_process_exited(self, terminal: TerminalWidget, exit_code: int) -> None:
