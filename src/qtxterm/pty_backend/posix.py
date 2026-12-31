@@ -67,6 +67,21 @@ class PosixPtySession(PtySession):
         if self._process is not None and self._process.isalive():
             self._process.terminate(force=True)
         self._await_reader()
+        self._release_terminal()
+
+    def _release_terminal(self) -> None:
+        """Close our end of the terminal now, not when Python forgets us.
+
+        Something may hold on to a closed pane for a long time, and there is
+        a system-wide limit on terminals. Not PtyProcess.close(), which sleeps
+        first - as its __del__ would, on whichever thread that runs.
+        """
+        if self._process is None or self._process.closed:
+            return
+        if self._reader_thread is not None and self._reader_thread.is_alive():
+            return  # Still reading from it; left to __del__ as a last resort.
+        self._process.fileobj.close()
+        self._process.closed = True
 
     @property
     def is_alive(self) -> bool:

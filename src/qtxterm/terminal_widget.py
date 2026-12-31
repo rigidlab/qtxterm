@@ -97,6 +97,7 @@ class TerminalWidget(PaneWidget):
             self._command = list(shell)
         self._pty = pty_session or create_pty_session()
         self.is_pty_started = False
+        self._is_shut_down = False
         self._selection = ""
         # Where the shell says it is, kept fresh by OSC 7, and where it was
         # asked to start. The second is the answer until the first arrives,
@@ -254,6 +255,10 @@ class TerminalWidget(PaneWidget):
         )
 
     def _on_terminal_ready(self, cols: int, rows: int) -> None:
+        # Closed while the page was still loading. A shell started now would
+        # have nothing left to close it.
+        if self._is_shut_down:
+            return
         command, env = decorate(self._command)
         self._pty.start(command, cols, rows, cwd=self._start_cwd, env=env)
         self.is_pty_started = True
@@ -419,4 +424,5 @@ class TerminalWidget(PaneWidget):
         receives closeEvent when its parent QMainWindow closes, only
         top-level windows do. Callers must invoke this explicitly.
         """
+        self._is_shut_down = True
         self._pty.close()

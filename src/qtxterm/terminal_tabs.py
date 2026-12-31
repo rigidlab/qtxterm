@@ -513,6 +513,9 @@ class TerminalTabWidget(QTabWidget):
         The two share the space `target` had. `before` puts the pane on the
         left of it, or above.
         """
+        # Taking a pane out from under the pointer means its mouse button is
+        # never seen to be released, which would leave the drag stuck.
+        self._pane_drag.cancel()
         index = self.tab_index_of(target)
         pair = (pane, target) if before else (target, pane)
         splitter = QSplitter(orientation)
@@ -620,6 +623,7 @@ class TerminalTabWidget(QTabWidget):
         index = self.tab_index_of(pane)
         if pane is other or index == -1 or self.tab_index_of(other) != index:
             return False
+        self._pane_drag.cancel()
         here, there = pane.parentWidget(), other.parentWidget()
         sizes = [(splitter, splitter.sizes()) for splitter in (here, there)]
         # Holds the first place while the panes change over.
@@ -642,6 +646,7 @@ class TerminalTabWidget(QTabWidget):
 
         The tab goes too if that was its only pane.
         """
+        self._pane_drag.cancel()
         index = self.tab_index_of(pane)
         root = self.widget(index)
         if root is pane:
