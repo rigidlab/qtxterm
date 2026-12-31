@@ -114,20 +114,20 @@ class PaneMenu(QMenu):
         self._rename_action.setEnabled(has_pane)
 
         self._tab_menu.clear()
-        # With two tabs both keys lead to the other one; show the first.
-        neighbours = {}
-        if tabs.count() > 1:
-            here, count = tabs.currentIndex(), tabs.count()
-            neighbours[(here - 1) % count] = shortcuts.MOVE_PANE_PREV_TAB
-            neighbours[(here + 1) % count] = shortcuts.MOVE_PANE_NEXT_TAB
         for index in range(tabs.count()):
             if index == tabs.currentIndex():
                 continue
             root = tabs.widget(index)
             # Doubled, or an & in a tab's name would become a mnemonic.
             text = tabs.tabText(index).replace("&", "&&")
-            if index in neighbours:
-                text = tabs.menu_text(text, neighbours[index])
+            if index < shortcuts.LAST_TAB_SLOT:
+                slot = index
+            elif index == tabs.count() - 1:
+                slot = shortcuts.LAST_TAB_SLOT
+            else:
+                slot = None
+            if slot is not None:
+                text = tabs.menu_text(text, shortcuts.move_pane_to_slot_action(slot))
             action = self._tab_menu.addAction(text)
             action.triggered.connect(
                 lambda _checked=False, r=root: tabs.move_pane_to_tab(

@@ -390,9 +390,9 @@ def test_the_menu_shows_the_keys_in_force(qtbot, tmp_path, monkeypatch) -> None:
     assert shown(menu)["Close"] == "Alt+Shift+W"
     assert shown(menu)["Move to New Tab"] == "Alt+Shift+T"
     assert shown(menu._tab_menu) == {
-        "0:bash": "Alt+Shift+PgUp",
-        "2:bash": "Alt+Shift+PgDown",
-        "3:bash": "",
+        "0:bash": "Alt+Shift+0",
+        "2:bash": "Alt+Shift+2",
+        "3:bash": "Alt+Shift+3",
     }
 
     store.set_sequences(shortcuts.CLOSE_PANE, ["Ctrl+Alt+Shift+K"])
@@ -400,6 +400,26 @@ def test_the_menu_shows_the_keys_in_force(qtbot, tmp_path, monkeypatch) -> None:
     menu.refresh()
     assert shown(menu)["Close"] == "Ctrl+Alt+Shift+K"
     assert shown(menu)["Move to New Tab"] == ""
+
+
+@pytest.mark.parametrize("spelling", [0, 1])
+def test_the_keyboard_moves_a_pane_to_a_numbered_tab(tabs, qtbot, spelling) -> None:
+    """Whether Qt reports the digit or the symbol above it."""
+    first = terminal(tabs)
+    moved = split(tabs, qtbot)
+    second, third = terminal(tabs), terminal(tabs)
+    tabs.setCurrentIndex(0)
+
+    def move_to(slot: int) -> list[list]:
+        press(tabs, qtbot, shortcuts.move_pane_to_slot_action(slot), spelling)
+        assert tabs.active_pane() is moved
+        return [panes(tabs, i) for i in range(tabs.count())]
+
+    assert move_to(5) == [[first, moved], [second], [third]]  # No such tab.
+    assert move_to(0) == [[first, moved], [second], [third]]  # Already there.
+    assert move_to(1) == [[first], [second, moved], [third]]
+    assert move_to(shortcuts.LAST_TAB_SLOT) == [[first], [second], [third, moved]]
+    assert move_to(0) == [[first, moved], [second], [third]]
 
 
 def test_shift_takes_the_pane_along_the_same_way(tabs, qtbot) -> None:

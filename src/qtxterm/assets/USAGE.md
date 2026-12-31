@@ -24,7 +24,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Close a pane | `Alt+Shift+W`, or right-click → **Pane → Close** |
 | Move the keyboard between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` |
 | Move a pane | Right-click → **Pane → Move Left/Right** (or Up/Down) |
-| Move a pane to another tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp`, or right-click → **Pane → Move to Tab** |
+| Move a pane to another tab | `Alt+Shift+0` ... `Alt+Shift+9`, `Alt+Shift+PgDown` / `Alt+Shift+PgUp`, or right-click → **Pane → Move to Tab** |
 | Pull a pane into its own tab | `Alt+Shift+T`, or right-click → **Pane → Move to New Tab** |
 | Name a pane | Double-click its name, or right-click → **Pane → Rename...** |
 
@@ -136,7 +136,9 @@ say.
 
 `Alt+Shift+PgDown` and `Alt+Shift+PgUp` move the active pane to the next or
 previous tab, and you go with it. Like `Ctrl+Tab`, they wrap around at either
-end. `Alt+Shift+T` pulls the active pane out into a new tab.
+end. `Alt+Shift` and a number moves it straight to the tab with that number,
+or to the last one with 9, just as `Alt` and the number goes there.
+`Alt+Shift+T` pulls the active pane out into a new tab.
 
 However you move it, a pane keeps its shell, scrollback, page and running
 processes; only where it sits changes.
@@ -181,6 +183,7 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Move between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` | `Cmd+Opt+←` and friends |
 | Move the pane itself | `Alt+Shift+←` `→` `↑` `↓` | `Cmd+Opt+Shift+←` and friends |
 | Move the pane to the next / previous tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp` | `Cmd+Opt+Shift+PgDown` / `Cmd+Opt+Shift+PgUp` |
+| Move the pane to tab 0-8, or the last with 9 | `Alt+Shift+0`..`Alt+Shift+9` | `Cmd+Opt+Shift+0`..`9` |
 | Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
 
@@ -188,8 +191,8 @@ Three patterns cover most of the Windows and Linux column:
 
 - `Ctrl+Shift` is for tabs and the app: new, close, find, copy, paste.
 - `Alt` goes somewhere: an arrow to a pane, `PgDown` or a number to a tab.
-- `Alt+Shift` changes panes. With an arrow or `PgDown` it goes the same way
-  as `Alt` does, and takes the pane with you.
+- `Alt+Shift` changes panes. With an arrow, `PgDown` or a number it goes
+  the same way as `Alt` does, and takes the pane with you.
 
 The **Pane** menu shows the keys beside each entry.
 

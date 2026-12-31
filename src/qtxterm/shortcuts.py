@@ -155,6 +155,13 @@ def tab_slot_action(slot: int) -> str:
     return f"tab_{slot}"
 
 
+def move_pane_to_slot_action(slot: int) -> str:
+    return f"move_pane_to_tab_{slot}"
+
+
+# What Shift and each digit type on a US keyboard, from 0 to 9.
+_SHIFTED_DIGITS = ")!@#$%^&*("
+
 for _slot in TAB_SLOTS:
     _TABLE[tab_slot_action(_slot)] = (
         # Alternatives, deliberately: Alt+N is GNOME Terminal's and
@@ -164,6 +171,14 @@ for _slot in TAB_SLOTS:
         [f"Alt+{_slot}", f"Ctrl+Alt+{_slot}"],
         # Cmd+0 is already ZOOM_RESET, as in every Mac app.
         [f"Ctrl+{_slot}" if _slot else "Ctrl+Alt+0"],
+    )
+    # With Shift the pane comes too. A hedge, like SPLIT_RIGHT: the digit and
+    # the symbol above it are one keypress, and Qt may report either. macOS
+    # needs Option as well, since Cmd+Shift+3, 4 and 5 take screenshots.
+    _digit, _symbol = str(_slot), _SHIFTED_DIGITS[_slot]
+    _TABLE[move_pane_to_slot_action(_slot)] = (
+        [f"Alt+Shift+{_digit}", f"Alt+Shift+{_symbol}"],
+        [f"Ctrl+Alt+Shift+{_digit}", f"Ctrl+Alt+Shift+{_symbol}"],
     )
 
 
@@ -235,6 +250,11 @@ ACTION_LABELS = {
 for _slot in TAB_SLOTS:
     ACTION_LABELS[tab_slot_action(_slot)] = (
         "Go to the last tab" if _slot == LAST_TAB_SLOT else f"Go to tab {_slot}"
+    )
+    ACTION_LABELS[move_pane_to_slot_action(_slot)] = (
+        "Move pane to the last tab"
+        if _slot == LAST_TAB_SLOT
+        else f"Move pane to tab {_slot}"
     )
 
 

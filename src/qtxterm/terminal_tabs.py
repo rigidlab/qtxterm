@@ -215,6 +215,10 @@ class TerminalTabWidget(QTabWidget):
                 shortcuts.tab_slot_action(slot),
                 lambda checked=False, s=slot: self.activate_tab_slot(s),
             )
+            register(
+                shortcuts.move_pane_to_slot_action(slot),
+                lambda checked=False, s=slot: self.move_active_pane_to_slot(s),
+            )
 
     def _make_terminal(
         self,
@@ -1107,6 +1111,20 @@ class TerminalTabWidget(QTabWidget):
             self._appearance_store.save(replace(current, font_size=DEFAULT_FONT_SIZE))
         return DEFAULT_FONT_SIZE
 
+    def _slot_index(self, slot: int) -> int:
+        """The tab a slot stands for, or -1 if there is no such tab."""
+        last = self.count() - 1
+        if slot >= shortcuts.LAST_TAB_SLOT:
+            return last
+        return slot if slot <= last else -1
+
+    def move_active_pane_to_slot(self, slot: int) -> bool:
+        """Move the active pane into the tab activate_tab_slot() would open."""
+        index = self._slot_index(slot)
+        if index == -1:
+            return False
+        return self.move_pane_to_tab(self.active_pane(), self.widget(index))
+
     def activate_tab_slot(self, slot: int) -> bool:
         """Switch to the tab labelled `slot`, counting from 0 as the labels do.
 
@@ -1114,10 +1132,8 @@ class TerminalTabWidget(QTabWidget):
         browsers and Windows Terminal, so it keeps working once there are
         more tabs than slots.
         """
-        if self.count() == 0:
-            return False
-        index = self.count() - 1 if slot >= shortcuts.LAST_TAB_SLOT else slot
-        if not 0 <= index < self.count():
+        index = self._slot_index(slot)
+        if index == -1:
             return False
         self.setCurrentIndex(index)
         pane = self.active_pane()
