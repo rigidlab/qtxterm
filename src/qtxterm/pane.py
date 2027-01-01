@@ -77,7 +77,7 @@ class PaneWidget(QWidget):
     strip_pressed = Signal()
     # The x at the end of the name strip was clicked.
     close_requested = Signal()
-    # And the two beside it, which are there when other panes are.
+    # And the two beside it, the second only when other panes are in view.
     minimize_requested = Signal()
     maximize_requested = Signal()
     drag_moved = Signal(QPoint)
@@ -218,10 +218,9 @@ class PaneWidget(QWidget):
     def _button_rects(self) -> dict[str, QRectF]:
         """The squares at the right end of the strip, from the left.
 
-        A pane with its tab to itself has nothing to be maximized over, and
-        minimizing it would leave the tab empty.
+        A pane with its tab to itself has nothing to be maximized over.
         """
-        names = [CLOSE]
+        names = [MINIMIZE, CLOSE]
         if self._in_split or self.is_maximized:
             names = [MINIMIZE, MAXIMIZE, CLOSE]
         strip = self._strip_rect()

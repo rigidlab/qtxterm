@@ -79,4 +79,4 @@ class LayoutMenu(QMenu):
             # In the column for keys, as Qt's own mark is drawn over the picture.
             mark = "\t\N{CHECK MARK}" if layout == self._tabs.layout_name() else ""
             action.setText(_CHOICES[layout] + mark)
-            action.setEnabled(self._tabs.active_pane() is not None)
+            action.setEnabled(bool(self._tabs.panes_in_current_tab()))

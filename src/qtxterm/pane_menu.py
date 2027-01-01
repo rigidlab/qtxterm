@@ -111,16 +111,19 @@ class PaneMenu(QMenu):
         """Offer only what the active pane can do right now."""
         tabs = self._tabs
         has_pane = tabs.active_pane() is not None
+        # All of them can be minimized, and a new one still find a place.
+        has_tab = bool(tabs.panes_in_current_tab())
         in_split = len(tabs.panes_in_current_tab()) > 1
 
         for action, text, shortcut in self._with_keys:
             action.setText(tabs.menu_text(text, shortcut))
-        for action in (self._add_action, *self._split_actions, self._close_action):
-            action.setEnabled(has_pane)
+        for action in (self._add_action, *self._split_actions):
+            action.setEnabled(has_tab)
+        self._close_action.setEnabled(has_pane)
         kind = "Terminal" if self._other_kind() == PANE_TERMINAL else "Browser"
         for side, action in self._other_kind_actions:
             action.setText(f"{kind} {side}")
-            action.setEnabled(has_pane)
+            action.setEnabled(has_tab)
         for action, dx, dy in self._move_actions:
             action.setEnabled(tabs.pane_in_direction(dx, dy) is not None)
         self._new_tab_action.setEnabled(in_split)
@@ -132,7 +135,7 @@ class PaneMenu(QMenu):
         self._maximize_action.setEnabled(tabs.can_maximize())
         self._minimize_action.setEnabled(tabs.can_minimize())
         self._restore_action.setEnabled(bool(tabs.minimized_panes()))
-        self._layout_menu.setEnabled(has_pane)
+        self._layout_menu.setEnabled(has_tab)
 
         self._tab_menu.clear()
         for index in range(tabs.count()):

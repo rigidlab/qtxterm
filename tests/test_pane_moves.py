@@ -461,6 +461,7 @@ def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
         "Browser Right",
         "Browser Down",
         "Rename...",
+        "Minimize",
         "Layout",
         "Close",
     }

@@ -161,9 +161,9 @@ bar. `Alt+←` and `Alt+→` move along it, `Enter` brings the selected pane bac
 and `Alt+↑` or `Esc` returns to the pane you came from. `Alt+Shift+W` closes
 the selected one.
 
-Splitting, moving or arranging panes puts a maximized one back first. The last
-pane in view cannot be minimized, and if it closes, a minimized one takes its
-place.
+Splitting, moving or arranging panes puts a maximized one back first. Every
+pane of a tab can be minimized, and the tab then says how to get them back. If
+the last pane in view closes instead, a minimized one takes its place.
 
 ### Layouts
 

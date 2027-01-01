@@ -375,6 +375,19 @@ def test_arranging_replaces_the_splitters_and_nothing_else(
     watched.check([])
 
 
+def test_minimizing_a_lone_pane_leaves_no_splitters(tabs, watched) -> None:
+    watched.tab("a")
+    for _ in range(3):
+        tabs.minimize_pane()
+        settle(watched.qtbot)
+        assert watched.layout() == [["a"]]
+        tabs.restore_pane()
+    watched.check([["a"]])
+    tabs.minimize_pane()
+    tabs.close_tab_at(0)
+    watched.check([])
+
+
 @pytest.mark.parametrize("end", ["undo", "close tab", "move all away"])
 def test_a_layout_lets_go_of_panes_that_leave(tabs, watched, end) -> None:
     """It remembers how the panes were before, but not ones since closed."""

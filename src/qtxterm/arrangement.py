@@ -44,6 +44,8 @@ class TabLayout:
         """The panes in this layout, those minimized out of the way at the end."""
         shown = [pane for pane in self.order if not pane.is_minimized]
         minimized = [pane for pane in self.order if pane.is_minimized]
+        if not shown:
+            return _equal(True, minimized)
 
         def place(node: tiling.Node) -> Arrangement:
             if not isinstance(node, tiling.Split):
@@ -84,6 +86,8 @@ def arrangement_of(widget: PaneWidget | PaneSplitter) -> Arrangement:
     if not isinstance(widget, PaneSplitter):
         return widget
     parts = [widget.widget(i) for i in range(widget.count())]
+    if len(parts) == 1:
+        return arrangement_of(parts[0])  # Around a lone, minimized pane.
     return Division(
         widget.is_side_by_side, [arrangement_of(p) for p in parts], widget.shares()
     )

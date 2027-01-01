@@ -359,15 +359,129 @@ def test_a_split_within_a_split_shares_in_a_resize(tabs, qtbot, vertical) -> Non
     assert a.isVisible()
 
 
-def test_the_last_pane_in_view_cannot_be_minimized(tabs, qtbot) -> None:
+@pytest.mark.parametrize("layout", [None, tiling.GRID])
+@pytest.mark.parametrize("count", [1, 3])
+def test_every_pane_can_be_minimized(window, qtbot, count, layout) -> None:
+    tabs = window._tabs
+    tab(tabs, "a")
+    for name in "bc"[: count - 1]:
+        split(tabs, qtbot, name)
+    if layout:
+        tabs.set_layout(layout)
+    qtbot.wait(20)
+    title, before = tabs.tabText(0), rects(tabs)
+    for _ in range(count):
+        assert "minimize" in tabs.active_pane()._button_rects()
+        press(tabs, qtbot, shortcuts.MINIMIZE_PANE)
+
+    assert rects(tabs) == {} and tabs.active_pane() is None
+    assert len(tabs.minimized_panes()) == count
+    assert tabs.count() == 1 and tabs.tabText(0) == title
+    # With the keyboard on the last to go, so Enter brings that one back.
+    last = tabs.minimized_panes()[-1]
+    assert selected(window) == last.custom_name
+    assert tabs.minimize_pane() is False
+
+    # Nor does it come back by itself, by going to another tab and returning.
+    tab(tabs, "other")
+    tabs.setCurrentIndex(0)
+    qtbot.wait(20)
+    assert rects(tabs) == {}
+
+    for _ in range(count):
+        press(tabs, qtbot, shortcuts.RESTORE_PANE)
+    qtbot.wait(20)
+    assert near(before, rects(tabs)), (before, rects(tabs))
+    assert tabs.active_pane() is not None
+    if count == 1:
+        assert tabs.currentWidget() is tabs.active_pane()
+
+
+@pytest.mark.parametrize("layout", [None, tiling.COLUMNS])
+@pytest.mark.parametrize("count", [1, 2])
+@pytest.mark.parametrize("how", ["add", "split", "join"])
+def test_a_new_pane_in_an_empty_looking_tab(tabs, qtbot, how, count, layout) -> None:
+    tab(tabs, "a")
+    if count == 2:
+        split(tabs, qtbot, "b")
+    if layout:
+        tabs.set_layout(layout)
+    for _ in range(count):
+        tabs.minimize_pane()
+    if how == "add":
+        add(tabs, qtbot, "new")
+    elif how == "split":
+        split(tabs, qtbot, "new", STACKED)
+    else:
+        tabs.move_pane_to_tab(tab(tabs, "new"), tabs.widget(0))
+    qtbot.wait(20)
+    assert set(rects(tabs)) == {"new"}
+    assert_fills_the_tab(tabs)
+
+    while tabs.restore_pane():
+        pass
+    qtbot.wait(20)
+    shown = rects(tabs)
+    assert len(shown) == count + 1
+    assert min(min(w, h) for _x, _y, w, h in shown.values()) > 100, shown
+    assert_fills_the_tab(tabs)
+
+
+def test_a_pane_put_beside_a_minimized_one_has_its_share(tabs, qtbot, nested) -> None:
+    a, _b, _c, d = nested
+    tabs.minimize_pane(d)
+    qtbot.wait(20)
+    tabs.move_pane_beside(a, d, STACKED)
+    qtbot.wait(20)
+    assert a.width() > 200
+    assert_fills_the_tab(tabs)
+
+
+def test_closing_a_minimized_pane_brings_none_back(tabs, qtbot) -> None:
+    a, b, c = tab(tabs, "a"), split(tabs, qtbot, "b"), split(tabs, qtbot, "c")
+    for pane in (a, b, c):
+        tabs.minimize_pane(pane)
+    tabs.close_pane(b)
+    tabs.close_pane(c)
+    qtbot.wait(20)
+    assert rects(tabs) == {} and tabs.minimized_panes() == [a]
+
+    assert tabs.restore_pane() is True
+    assert tabs.currentWidget() is a
+    tabs.minimize_pane()
+    tabs.close_pane(a)
+    assert tabs.count() == 0
+
+
+def test_a_lone_minimized_pane_moves_and_keeps_no_wrapping(tabs, qtbot) -> None:
     a = tab(tabs, "a")
-    assert tabs.minimize_pane() is False
-    assert "minimize" not in a._button_rects()
-    b = split(tabs, qtbot, "b")
-    assert tabs.minimize_pane() is True
-    assert tabs.active_pane() is a
-    assert tabs.minimize_pane() is False
-    assert b.is_minimized and not a.is_minimized
+    tabs.minimize_pane()
+    tabs.set_layout(tiling.GRID)
+    tabs.set_layout(None)
+    tabs.restore_pane()
+    assert tabs.currentWidget() is a
+
+    tabs.minimize_pane()
+    assert tabs.move_pane_to_new_tab(a) is None  # It has one already.
+    b = tab(tabs, "b")
+    assert tabs.move_pane_to_tab(a, b) is True
+    qtbot.wait(20)
+    assert tabs.count() == 1
+    assert set(rects(tabs)) == {"a", "b"}
+
+
+def test_layouts_change_with_every_pane_minimized(tabs, qtbot, nested) -> None:
+    before = rects(tabs)
+    for pane in nested:
+        tabs.minimize_pane(pane)
+    for _ in range(len(tiling.LAYOUTS) + 1):
+        assert tabs.next_layout() is True
+        assert rects(tabs) == {}
+    assert tabs.layout_name() is None
+    while tabs.restore_pane():
+        pass
+    qtbot.wait(20)
+    assert near(before, rects(tabs), slack=8), (before, rects(tabs))
 
 
 @pytest.mark.parametrize("how", ["closed", "moved"])
@@ -911,10 +1025,12 @@ def test_the_menu_follows_the_pane(tabs, qtbot) -> None:
         return shown & (names | {"Layout"})
 
     tab(tabs, "a")
-    assert enabled() == {"Layout"}
+    assert enabled() == {"Minimize", "Layout"}
     tabs.split_active(kind=PANE_BROWSER, url="about:blank")
     assert enabled() == {"Maximize", "Minimize", "Layout"}
     tabs.toggle_maximized()
     assert enabled() == {"Put Back", "Minimize", "Layout"}
+    tabs.minimize_pane()
+    assert enabled() == {"Minimize", "Restore Last Minimized", "Layout"}
     tabs.minimize_pane()
     assert enabled() == {"Restore Last Minimized", "Layout"}

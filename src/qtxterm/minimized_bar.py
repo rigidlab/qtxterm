@@ -91,7 +91,7 @@ class MinimizedBar(QWidget):
         self._row.setContentsMargins(4, 2, 4, 2)
         self._row.setSpacing(4)
         tabs.panes_changed.connect(self.refresh)
-        tabs.minimized_bar_entered.connect(lambda: self._select(0))
+        tabs.minimized_bar_entered.connect(self._enter)
         tabs.currentChanged.connect(lambda _index: self.refresh())
         self.refresh()
 
@@ -119,6 +119,10 @@ class MinimizedBar(QWidget):
             if selected is not None:
                 self._select_pane(selected)
         self.setVisible(bool(shown))
+
+    def _enter(self, pane: PaneWidget | None) -> None:
+        panes = [shown for shown, _label in self._shown]
+        self._select(panes.index(pane) if pane in panes else 0)
 
     def _selected(self) -> PaneWidget | None:
         for (pane, _label), button in zip(self._shown, self.buttons(), strict=True):
