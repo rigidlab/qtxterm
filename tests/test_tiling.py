@@ -55,17 +55,11 @@ def test_spiral_turns_right_down_left_up() -> None:
     assert tile(tiling.SPIRAL, 5) == Split(True, (0, down))
 
 
-def test_stepping_visits_every_layout_that_looks_different() -> None:
-    seen = [next_layout(None, 5)]
-    while (following := next_layout(seen[-1], 5)) not in seen:
-        seen.append(following)
-    assert seen == list(tiling.LAYOUTS)
-    assert following == seen[0]
-
-
-def test_stepping_with_two_panes_always_changes_something() -> None:
-    assert next_layout(tiling.COLUMNS, 2) == tiling.ROWS
-    assert tile(next_layout(tiling.ROWS, 2), 2) != tile(tiling.ROWS, 2)
+def test_stepping_goes_through_them_all_and_back_to_none() -> None:
+    seen = [next_layout(None)]
+    while seen[-1] is not None:
+        seen.append(next_layout(seen[-1]))
+    assert seen == [*tiling.LAYOUTS, None]
 
 
 def test_nothing_to_arrange_is_an_error() -> None:

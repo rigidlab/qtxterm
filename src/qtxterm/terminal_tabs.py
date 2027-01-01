@@ -25,6 +25,7 @@ from qtxterm.appearance import (
     Appearance,
     AppearanceStore,
 )
+from qtxterm.arrangement import Arrangement, Division, TabLayout, arrangement_of
 from qtxterm.browser_widget import BrowserWidget
 from qtxterm.exit_prefs import PaneExitStore, should_close
 from qtxterm.keybindings import KeybindingStore
@@ -40,9 +41,6 @@ from qtxterm.terminal_widget import TerminalWidget, shell_short_name
 # What split_active() can put in a new pane.
 PANE_TERMINAL = "terminal"
 PANE_BROWSER = "browser"
-
-# On a tab's root splitter: the layout last picked for it, to step on from.
-_LAYOUT = "paneLayout"
 
 
 class TerminalTabWidget(QTabWidget):
@@ -90,6 +88,8 @@ class TerminalTabWidget(QTabWidget):
         # arbitrary one: getting it wrong sends a sidebar command to the wrong
         # terminal, silently.
         self._focused_panes: dict[QWidget, PaneWidget] = {}
+        # The tabs kept in a layout. Any other is divided up by hand.
+        self._layouts: dict[QWidget, TabLayout] = {}
         self._appearance_store = appearance_store
         if self._appearance_store is not None:
             self._appearance_store.changed.connect(self._apply_appearance_to_all_tabs)
@@ -104,9 +104,13 @@ class TerminalTabWidget(QTabWidget):
         add_button.setText("+")
         add_button.setToolTip("New Tab (Ctrl+Shift+T)")
         add_button.clicked.connect(lambda: self.new_tab())
-        self._layout_menu = LayoutMenu("Arrange Panes", self, self)
+        self._layout_menu = LayoutMenu("Layout", self, self)
         self._layout_button = QToolButton(self)
+        self._layout_button.setToolButtonStyle(
+            Qt.ToolButtonStyle.ToolButtonTextBesideIcon
+        )
         self._layout_button.clicked.connect(self._show_layout_menu)
+        self.currentChanged.connect(lambda _index: self._refresh_layout_button())
         corner = QWidget(self)
         row = QHBoxLayout(corner)
         row.setContentsMargins(0, 0, 0, 0)
@@ -236,7 +240,7 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.MAXIMIZE_PANE, lambda: self.toggle_maximized())
         register(shortcuts.MINIMIZE_PANE, lambda: self.minimize_pane())
         register(shortcuts.RESTORE_PANE, lambda: self.restore_pane())
-        register(shortcuts.ARRANGE_PANES, lambda: self.arrange_panes())
+        register(shortcuts.ARRANGE_PANES, lambda: self.next_layout())
         register(shortcuts.ADD_PANE, lambda: self.add_pane())
         register(shortcuts.MOVE_PANE_NEXT_TAB, lambda: self.move_active_pane_by_tab(1))
         register(shortcuts.MOVE_PANE_PREV_TAB, lambda: self.move_active_pane_by_tab(-1))
@@ -436,6 +440,7 @@ class TerminalTabWidget(QTabWidget):
         self._auto_titles.pop(widget, None)
         self._custom_titles.pop(widget, None)
         self._focused_panes.pop(widget, None)
+        self._layouts.pop(widget, None)
         widget.deleteLater()
 
         if self.count() == 0:
@@ -479,7 +484,7 @@ class TerminalTabWidget(QTabWidget):
         tooltip = self.tabToolTip(index)
 
         self.removeTab(index)
-        for store in (self._auto_titles, self._custom_titles):
+        for store in (self._auto_titles, self._custom_titles, self._layouts):
             if old_root in store:
                 store[new_root] = store.pop(old_root)
         self._focused_panes.pop(old_root, None)
@@ -577,7 +582,7 @@ class TerminalTabWidget(QTabWidget):
             for member in pair:
                 splitter.addWidget(member)
 
-            for store in (self._auto_titles, self._custom_titles):
+            for store in (self._auto_titles, self._custom_titles, self._layouts):
                 if target in store:
                     store[splitter] = store.pop(target)
             self._focused_panes.pop(target, None)
@@ -612,6 +617,10 @@ class TerminalTabWidget(QTabWidget):
         # Tied to the splitter, which another move may delete before then.
         QTimer.singleShot(0, splitter, lambda s=splitter: self._even_out(s))
         self._focused_panes[self.widget(index)] = pane
+        layout = self._layouts.get(self.widget(index))
+        if layout is not None:
+            layout.order.insert(layout.order.index(target) + (not before), pane)
+            self._tile(index, pane)
         self._refresh_pane_indicators()
         self._schedule_background_refresh()
         # Qt leaves focus on the tab bar after the tab surgery above, which
@@ -687,6 +696,11 @@ class TerminalTabWidget(QTabWidget):
             moved.show()
         for splitter, before in sizes:
             splitter.keep_sizes(before)
+        layout = self._layouts.get(self.widget(index))
+        if layout is not None:
+            order = layout.order
+            at, to = order.index(pane), order.index(other)
+            order[at], order[to] = other, pane
         # Names follow position, so a swap reletters both panes.
         self.activate_pane(pane)
         self._schedule_background_refresh()
@@ -704,14 +718,21 @@ class TerminalTabWidget(QTabWidget):
         pane.minimized_order = None
         if root is pane:
             self.removeTab(index)
-            for store in (self._auto_titles, self._custom_titles, self._focused_panes):
+            for store in (
+                self._auto_titles,
+                self._custom_titles,
+                self._focused_panes,
+                self._layouts,
+            ):
                 store.pop(pane, None)
             pane.setParent(None)
             self._renumber()
             return
         pane.setParent(None)
-        self._focused_panes[root] = self._first_in_view(self._panes_in(root))
+        left = self._first_in_view(self._panes_in(root))
+        self._focused_panes[root] = left
         self._collapse_single_child_splitters(index)
+        self._drop_from_layout(index, pane, left)
 
     def move_pane_beside(
         self,
@@ -727,6 +748,15 @@ class TerminalTabWidget(QTabWidget):
         source, destination = self.tab_index_of(pane), self.tab_index_of(target)
         if pane is target or -1 in (source, destination):
             return False
+        layout = self._layouts.get(self.widget(source))
+        if source == destination and layout is not None:
+            # Only its turn changes; the layout says where that is.
+            layout.order.remove(pane)
+            layout.order.insert(layout.order.index(target) + (not before), pane)
+            pane.minimized_order = None
+            self._put_back_maximized(self.widget(source))
+            self._tile(source, pane)
+            return True
         # Rearranging a tab should not rename it, though it empties and
         # refills it on the way.
         title = self._auto_titles.get(self.widget(source))
@@ -811,9 +841,10 @@ class TerminalTabWidget(QTabWidget):
         self._collapse_single_child_splitters(index)
         # Closing the active pane leaves the keyboard nowhere, so hand it to
         # another. Closing any other must not take it from the one in use.
-        self.activate_pane(
-            active if active in remaining else self._first_in_view(remaining)
-        )
+        if active not in remaining:
+            active = self._first_in_view(remaining)
+        self._drop_from_layout(index, terminal, active)
+        self.activate_pane(active)
         self._schedule_background_refresh()
 
     def _collapse_single_child_splitters(self, index: int) -> None:
@@ -909,7 +940,7 @@ class TerminalTabWidget(QTabWidget):
         self._put_back_maximized(root)
         active = self._focused_panes.get(root)
         pane.minimized_order = next(self._minimized_count)
-        self.activate_pane(active if active in others else others[0])
+        self._activate_in_layout(active if active in others else others[0])
         self._schedule_background_refresh()
         return True
 
@@ -927,7 +958,7 @@ class TerminalTabWidget(QTabWidget):
         self._put_back_maximized(self.widget(index))
         pane.minimized_order = None
         self.setCurrentIndex(index)
-        self.activate_pane(pane)
+        self._activate_in_layout(pane)
         self._schedule_background_refresh()
         return True
 
@@ -944,112 +975,131 @@ class TerminalTabWidget(QTabWidget):
         self._schedule_background_refresh()
         return True
 
-    def can_arrange(self) -> bool:
-        panes = self.panes_in_current_tab()
-        return sum(not pane.is_minimized for pane in panes) > 1
+    def layout_name(self) -> str | None:
+        """The layout the current tab is kept in, None if there is none."""
+        layout = self._layouts.get(self.currentWidget())
+        return layout.name if layout else None
 
-    def arrange_panes(self, layout: str | None = None) -> bool:
-        """Lay out the current tab's panes in one of tiling.LAYOUTS, once.
+    def set_layout(self, name: str | None) -> bool:
+        """Keep the current tab in one of tiling.LAYOUTS, or in none.
 
-        Without a layout, the one after the last picked for this tab.
-        Minimized panes stay away, and come back at the end of the layout.
+        Panes are laid out again whenever one comes, goes, or moves. None
+        goes back to how they were before a layout was picked.
         """
-        if not self.can_arrange():
-            return False
-        old_root = self.currentWidget()
         active = self.active_pane()
-        panes = [p for p in self._panes_in(old_root) if not p.is_minimized]
+        if active is None:
+            return False
+        index, root = self.currentIndex(), self.currentWidget()
+        layout = self._layouts.get(root)
+        if name is None and layout is None:
+            return False
+        self._put_back_maximized(root)
+        if name is None:
+            before = layout.undone(root.width(), root.height())
+            del self._layouts[root]
+            if before is None:
+                self.activate_pane(active)  # Nothing to go back to.
+            else:
+                self._rebuild(index, before, active)
+            return True
         if layout is None:
-            layout = tiling.next_layout(old_root.property(_LAYOUT), len(panes))
-        if layout == tiling.MAIN:
-            panes = [active, *(p for p in panes if p is not active)]
-        elif layout == tiling.SPIRAL:
-            panes = self._along_spiral(old_root)
-        self._tile(layout, panes)
+            layout = TabLayout(name, self._panes_in(root), arrangement_of(root))
+            self._layouts[root] = layout
+        layout.name = name
+        if name == tiling.MAIN:
+            layout.order.remove(active)
+            layout.order.insert(0, active)
+        self._tile(index, active)
         return True
+
+    def next_layout(self) -> bool:
+        return self.set_layout(tiling.next_layout(self.layout_name()))
 
     def add_pane(
         self,
         shell: str | list[str] | None = None,
         pty_session: PtySession | None = None,
     ) -> PaneWidget | None:
-        """Open a terminal as the last pane of the tab's layout.
+        """Open a terminal wherever there is a place for one.
 
-        That is the layout last picked for the tab, or a spiral. Everything
-        in view is laid out again, the others keeping their order.
+        That is last in the tab's layout or, without a layout, half of the
+        active pane, divided across its longer side.
         """
-        if self.active_pane() is None:
+        active = self.active_pane()
+        if active is None:
             return None
-        root = self.currentWidget()
-        layout = root.property(_LAYOUT) or tiling.SPIRAL
-        if layout == tiling.SPIRAL:
-            panes = self._along_spiral(root)
-        else:
-            panes = [p for p in self._panes_in(root) if not p.is_minimized]
-        pane = self.split_active(
-            shell=shell, pty_session=pty_session, kind=PANE_TERMINAL
-        )
-        self._tile(layout, [*panes, pane])
+        layout = self._layouts.get(self.currentWidget())
+        self._put_back_maximized(self.currentWidget())
+        if layout is None:
+            is_wide = active.width() >= active.height()
+            return self.split_active(
+                Qt.Orientation.Horizontal if is_wide else Qt.Orientation.Vertical,
+                shell=shell,
+                pty_session=pty_session,
+                kind=PANE_TERMINAL,
+            )
+        pane = self._pane_beside(active, PANE_TERMINAL, shell, pty_session)
+        self._insert_beside(layout.order[-1], pane, Qt.Orientation.Horizontal)
         return pane
 
-    def _tile(self, layout: str, panes: list[PaneWidget]) -> None:
-        """Rebuild the current tab with `panes`, all those not minimized."""
+    def _activate_in_layout(self, pane: PaneWidget) -> None:
+        """activate_pane() for when a pane was just minimized or restored."""
+        index = self.tab_index_of(pane)
+        if self.widget(index) in self._layouts:
+            self._tile(index, pane)
+        else:
+            self.activate_pane(pane)
+
+    def _drop_from_layout(
+        self, index: int, gone: PaneWidget, active: PaneWidget
+    ) -> None:
+        """Close the gap in a tab's layout, if it has one."""
+        layout = self._layouts.get(self.widget(index))
+        if layout is not None:
+            layout.forget(gone)
+            self._tile(index, active)
+
+    def _tile(self, index: int, active: PaneWidget) -> None:
+        """Lay a tab out afresh, in the layout it is kept in."""
+        root = self.widget(index)
+        # If no pane is left in view, this brings one back.
+        self._sync_pane_visibility(root)
+        self._rebuild(index, self._layouts[root].tiled(), active)
+
+    def _rebuild(
+        self, index: int, arrangement: Arrangement, active: PaneWidget
+    ) -> None:
+        """Divide a tab up as told, which must name each of its panes once."""
         self._pane_drag.cancel()
-        index, old_root = self.currentIndex(), self.currentWidget()
-        self._put_back_maximized(old_root)
-        active = self.active_pane()
-        minimized = self.minimized_panes()
-
-        splitters: list[PaneSplitter] = []
-
-        def build(node: tiling.Node) -> QWidget:
-            if not isinstance(node, tiling.Split):
-                return panes[node]
-            splitter = self._new_splitter(
-                Qt.Orientation.Horizontal
-                if node.side_by_side
-                else Qt.Orientation.Vertical
-            )
-            splitters.append(splitter)
-            for part in node.parts:
-                splitter.addWidget(build(part))
-            return splitter
-
-        root = build(tiling.tile(layout, len(panes)))
-        for pane in minimized:
-            root.addWidget(pane)
-        root.setProperty(_LAYOUT, layout)
-        self._replace_tab_widget(index, root)
-        old_root.setParent(None)
-        old_root.deleteLater()
-        for widget in (*splitters[1:], *panes):
-            widget.show()
-        for splitter in splitters:
-            self._even_out(splitter)
-            # Again once laid out, as in _insert_beside.
-            QTimer.singleShot(0, splitter, lambda s=splitter: self._even_out(s))
+        old_root = self.widget(index)
+        if arrangement is not old_root:
+            root = self._build(arrangement)
+            root.resize(old_root.size())
+            self._replace_tab_widget(index, root)
+            old_root.setParent(None)
+            old_root.deleteLater()
+            for widget in (*root.findChildren(PaneSplitter), *self._panes_in(root)):
+                if not (isinstance(widget, PaneWidget) and widget.is_minimized):
+                    widget.show()
         self.activate_pane(active)
+        if isinstance(arrangement, Division):
+            root.apply_all_shares()
+            # Again once laid out, as in _insert_beside.
+            QTimer.singleShot(0, root, root.apply_all_shares)
         self._schedule_background_refresh()
 
-    def _along_spiral(self, node: QWidget, turn: int = 0) -> list[PaneWidget]:
-        """A tab's panes in the order a spiral would have put them there.
-
-        On-screen order would not do: a spiral doubles back, so arranging one
-        a second time would shuffle its panes.
-        """
-        if isinstance(node, PaneWidget):
-            return [] if node.is_minimized else [node]
-        parts = [node.widget(i) for i in range(node.count())]
-        parts = [
-            part
-            for part in parts
-            if any(not pane.is_minimized for pane in self._panes_in(part))
-        ]
-        if len(parts) == 1:
-            return self._along_spiral(parts[0], turn)
-        if len(parts) == 2 and turn % 4 >= 2:
-            parts.reverse()
-        return [p for part in parts for p in self._along_spiral(part, turn + 1)]
+    def _build(self, arrangement: Arrangement) -> QWidget:
+        if not isinstance(arrangement, Division):
+            return arrangement
+        splitter = self._new_splitter(
+            Qt.Orientation.Horizontal
+            if arrangement.side_by_side
+            else Qt.Orientation.Vertical
+        )
+        for part in arrangement.parts:
+            splitter.addWidget(self._build(part))
+        splitter.set_shares(arrangement.shares)
+        return splitter
 
     def _show_layout_menu(self) -> None:
         button = self._layout_button
@@ -1057,12 +1107,10 @@ class TerminalTabWidget(QTabWidget):
 
     def _refresh_layout_button(self) -> None:
         colour = self.palette().color(QPalette.ColorRole.WindowText)
-        self._layout_button.setIcon(layout_icon(tiling.MAIN, colour))
-        can = self.can_arrange()
-        self._layout_button.setEnabled(can)
-        self._layout_button.setToolTip(
-            "Arrange panes" if can else "Arrange panes (split the tab first)"
-        )
+        layout = self.layout_name()
+        self._layout_button.setIcon(layout_icon(layout, colour))
+        self._layout_button.setText(tiling.LAYOUTS.get(layout, tiling.NO_LAYOUT))
+        self._layout_button.setToolTip("How this tab arranges its panes")
 
     def changeEvent(self, event) -> None:
         super().changeEvent(event)

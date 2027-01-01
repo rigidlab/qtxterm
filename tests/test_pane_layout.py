@@ -53,7 +53,8 @@ def nested(tabs, qtbot):
     """a | b over c | d"""
     a, b = tab(tabs, "a"), split(tabs, qtbot, "b")
     d = split(tabs, qtbot, "d")
-    tabs.arrange_panes(tiling.COLUMNS)  # Three in one splitter, not nested.
+    tabs.set_layout(tiling.COLUMNS)  # Three in one splitter, not nested.
+    tabs._layouts.clear()  # From here on as if divided up by hand.
     tabs.activate_pane(b)
     c = split(tabs, qtbot, "c", STACKED)
     return a, b, c, d
@@ -160,7 +161,7 @@ def test_changing_the_layout_puts_a_maximized_pane_back(
         tabs.close_pane(b)
         expected = {"a", "c", "d"}
     else:
-        tabs.arrange_panes(tiling.ROWS)
+        tabs.set_layout(tiling.ROWS)
         expected = {"a", "b", "c", "d"}
     qtbot.wait(20)
 
@@ -250,7 +251,7 @@ def test_moving_into_a_tab_that_changed_in_the_background(
     a, b = tab(tabs, "a"), split(tabs, qtbot, "b")
     c = split(tabs, qtbot, "c")
     if arranged:
-        tabs.arrange_panes(tiling.MAIN)
+        tabs.set_layout(tiling.MAIN)
         qtbot.wait(20)
     moved = tab(tabs, "moved")
     qtbot.wait(20)
@@ -273,7 +274,7 @@ def test_a_pane_that_closes_in_a_background_tab(tabs, qtbot, state, resized) -> 
     """The others come back into view in a tab that is not itself on show."""
     a, b = tab(tabs, "a"), split(tabs, qtbot, "b")
     c = split(tabs, qtbot, "c")
-    tabs.arrange_panes(tiling.COLUMNS)
+    tabs.set_layout(tiling.COLUMNS)
     qtbot.wait(20)
     if state == "maximized":
         tabs.toggle_maximized(c)
@@ -329,7 +330,7 @@ def test_the_pane_left_in_a_nested_split_takes_all_its_space(
     tabs, qtbot, nested, resized
 ) -> None:
     a, b, c, d = nested
-    tabs.arrange_panes(tiling.GRID)  # a b over c d
+    tabs.set_layout(tiling.GRID)  # a b over c d
     qtbot.wait(20)
     if resized:
         tabs.resize(700, 500)
@@ -547,7 +548,7 @@ def test_changing_tab_from_the_bar_goes_to_a_pane(window, qtbot) -> None:
 
 
 def test_equal_columns_and_rows(tabs, qtbot, nested) -> None:
-    tabs.arrange_panes(tiling.COLUMNS)
+    tabs.set_layout(tiling.COLUMNS)
     qtbot.wait(20)
     shown = rects(tabs)
     assert list(shown) == ["a", "b", "c", "d"]
@@ -555,7 +556,7 @@ def test_equal_columns_and_rows(tabs, qtbot, nested) -> None:
     assert max(widths) - min(widths) <= 2
     assert_fills_the_tab(tabs)
 
-    tabs.arrange_panes(tiling.ROWS)
+    tabs.set_layout(tiling.ROWS)
     qtbot.wait(20)
     heights = [rect[3] for rect in rects(tabs).values()]
     assert max(heights) - min(heights) <= 2
@@ -565,7 +566,7 @@ def test_equal_columns_and_rows(tabs, qtbot, nested) -> None:
 def test_the_active_pane_is_the_main_one(tabs, qtbot, nested) -> None:
     c = nested[2]
     tabs.activate_pane(c)
-    tabs.arrange_panes(tiling.MAIN)
+    tabs.set_layout(tiling.MAIN)
     qtbot.wait(20)
 
     shown = rects(tabs)
@@ -578,13 +579,13 @@ def test_the_active_pane_is_the_main_one(tabs, qtbot, nested) -> None:
 @pytest.mark.parametrize("layout", tiling.LAYOUTS)
 def test_arranging_again_moves_nothing(tabs, qtbot, nested, layout) -> None:
     split(tabs, qtbot, "e")
-    tabs.arrange_panes(layout)
+    tabs.set_layout(layout)
     qtbot.wait(20)
     before = rects(tabs)
     assert len(before) == 5
     assert_fills_the_tab(tabs)
 
-    tabs.arrange_panes(layout)
+    tabs.set_layout(layout)
     qtbot.wait(20)
 
     assert near(before, rects(tabs)), (before, rects(tabs))
@@ -593,7 +594,7 @@ def test_arranging_again_moves_nothing(tabs, qtbot, nested, layout) -> None:
 def test_minimized_panes_stay_away_when_arranging(tabs, qtbot, nested) -> None:
     b = nested[1]
     tabs.minimize_pane(b)
-    tabs.arrange_panes(tiling.COLUMNS)
+    tabs.set_layout(tiling.COLUMNS)
     qtbot.wait(20)
     assert list(rects(tabs)) == ["a", "c", "d"]
     assert_fills_the_tab(tabs)
@@ -609,17 +610,189 @@ def test_arranging_keeps_the_tabs_name_and_place(tabs, qtbot, nested) -> None:
     tab(tabs, "other")
     tabs.rename_tab(0, "work")
     tabs.setCurrentIndex(0)
-    tabs.arrange_panes(tiling.GRID)
+    tabs.set_layout(tiling.GRID)
     assert [tabs.tabText(i) for i in range(2)] == ["0:work", "1:bash"]
     assert tabs.currentIndex() == 0
 
 
-def test_one_pane_cannot_be_arranged(tabs, qtbot) -> None:
+def test_a_layout_picked_with_one_pane_waits_for_more(tabs, qtbot) -> None:
+    assert tabs.set_layout(tiling.ROWS) is False  # No tab at all.
     tab(tabs, "a")
-    assert not tabs._layout_button.isEnabled()
-    assert tabs.arrange_panes(tiling.GRID) is False
+    assert tabs.set_layout(tiling.ROWS) is True
+    add(tabs, qtbot, "b")
+    split(tabs, qtbot, "c")
+    heights = [rect[3] for rect in rects(tabs).values()]
+    assert len(heights) == 3 and max(heights) - min(heights) <= 2
+
+
+# -- a layout is kept -------------------------------------------------------
+
+
+def assert_columns(tabs, names: str) -> None:
+    shown = rects(tabs)
+    assert "".join(shown) == names
+    widths = [rect[2] for rect in shown.values()]
+    assert max(widths) - min(widths) <= 3, shown
+    assert_fills_the_tab(tabs)
+
+
+def test_a_layout_survives_every_change(tabs, qtbot, nested) -> None:
+    a, b, c, d = nested
+    tabs.set_layout(tiling.COLUMNS)
+    tabs.activate_pane(b)
+    split(tabs, qtbot, "e", STACKED)  # Beside the one split, as a column.
+    assert_columns(tabs, "abecd")
+
+    def then(names: str) -> None:
+        qtbot.wait(20)
+        assert_columns(tabs, names)
+        assert tabs.layout_name() == tiling.COLUMNS
+
+    tabs.minimize_pane(b)
+    then("aecd")
+    tabs.close_pane(c)
+    then("aed")
+    tabs.restore_pane(b)  # To its own place, not the end.
+    then("abed")
+    assert tabs.active_pane() is b
+    tabs.swap_panes(a, d)
+    then("dbea")
+    tabs.move_pane_beside(a, d, STACKED, before=True)
+    then("adbe")
+    tabs.move_pane_beside(a, b, SIDE_BY_SIDE)
+    then("dbae")
+    tabs.toggle_maximized(a)
+    assert set(rects(tabs)) == {"a"}
+    tabs.toggle_maximized(a)
+    then("dbae")
+    tabs.move_pane_to_new_tab(a)
+    assert tabs.layout_name() is None
+    tabs.setCurrentIndex(0)
+    then("dbe")
+    tabs.move_pane_to_tab(a, tabs.widget(0))
+    qtbot.wait(20)
+    assert set(rects(tabs)) == set("dbea")
+
+
+def test_a_shell_that_exits_in_the_background_keeps_the_layout(
+    tabs, qtbot, nested
+) -> None:
+    tabs.set_layout(tiling.COLUMNS)
+    other = tab(tabs, "other")
+    tabs.resize(700, 500)
+    tabs.close_pane(nested[1])  # As one whose shell exits is.
+    qtbot.wait(20)
+    assert tabs.active_pane() is other
+    tabs.setCurrentIndex(0)
+    qtbot.wait(20)
+    assert_columns(tabs, "acd")
+
+
+def test_the_last_in_view_closing_brings_one_back_in_a_layout(tabs, qtbot) -> None:
+    tab(tabs, "a")
     split(tabs, qtbot, "b")
-    assert tabs._layout_button.isEnabled()
+    c = split(tabs, qtbot, "c")
+    tabs.set_layout(tiling.GRID)
+    for pane in tabs.panes_in_current_tab()[:2]:
+        tabs.minimize_pane(pane)
+    tabs.close_pane(c)
+    qtbot.wait(20)
+    assert len(rects(tabs)) == 1
+    assert len(tabs.minimized_panes()) == 1
+    assert_fills_the_tab(tabs)
+
+
+# -- and undone -------------------------------------------------------------
+
+
+def test_no_layout_goes_back_to_how_it_was(tabs, qtbot, nested) -> None:
+    tabs.currentWidget().setSizes([200, 500, 280])
+    qtbot.wait(20)
+    before = rects(tabs)
+    assert tabs.set_layout(None) is False  # Nothing to undo yet.
+
+    for layout in tiling.LAYOUTS:  # From one to the next, then all the way back.
+        tabs.set_layout(layout)
+        qtbot.wait(20)
+    assert not near(before, rects(tabs))
+    assert tabs.set_layout(None) is True
+    qtbot.wait(20)
+
+    assert near(before, rects(tabs)), (before, rects(tabs))
+    assert tabs.layout_name() is None
+
+
+def test_no_layout_keeps_what_changed_since(tabs, qtbot, nested) -> None:
+    a, b, _c, d = nested
+    tabs.currentWidget().setSizes([200, 500, 280])
+    qtbot.wait(20)
+    tabs.set_layout(tiling.GRID)
+    tabs.swap_panes(a, d)  # Placed by the layout, so undone with it.
+    add(tabs, qtbot, "e")
+    add(tabs, qtbot, "f")
+    tabs.close_pane(b)
+    tabs.set_layout(None)
+    qtbot.wait(20)
+
+    shown = rects(tabs)
+    assert set(shown) == set("acdef")
+    assert shown["a"][2] == pytest.approx(200, abs=8)
+    assert shown["c"][2] == pytest.approx(500, abs=8)
+    assert shown["c"][3] == shown["a"][3]  # Took over what b had above it.
+    # The newer ones share the last one's place, which is a tall one.
+    for name in "def":
+        assert shown[name][2] == pytest.approx(280, abs=8)
+        assert shown[name][3] == pytest.approx(shown["a"][3] / 3, abs=8)
+    assert_fills_the_tab(tabs)
+
+
+def test_no_layout_with_minimized_panes(tabs, qtbot, nested) -> None:
+    _a, b, c, _d = nested
+    before = rects(tabs)
+    tabs.minimize_pane(b)
+    tabs.set_layout(tiling.ROWS)
+    tabs.minimize_pane(c)
+    tabs.set_layout(None)
+    qtbot.wait(20)
+    assert set(rects(tabs)) == {"a", "d"}
+    assert_fills_the_tab(tabs)
+    tabs.restore_pane(b)
+    tabs.restore_pane(c)
+    qtbot.wait(20)
+    assert near(before, rects(tabs), slack=8), (before, rects(tabs))
+
+
+def test_no_layout_when_nothing_of_the_old_is_left(tabs, qtbot) -> None:
+    a = tab(tabs, "a")
+    tabs.set_layout(tiling.ROWS)
+    add(tabs, qtbot, "b")
+    add(tabs, qtbot, "c")
+    tabs.close_pane(a)
+    qtbot.wait(20)
+    before = rects(tabs)
+    assert tabs.set_layout(None) is True
+    qtbot.wait(20)
+    assert near(before, rects(tabs))
+    assert tabs.layout_name() is None
+
+
+def test_the_button_names_the_layout_of_the_tab_on_show(tabs, qtbot) -> None:
+    button = tabs._layout_button
+    tab(tabs, "a")
+    assert button.text() == "No Layout"
+    tabs.set_layout(tiling.GRID)
+    assert button.text() == "Grid"
+    tab(tabs, "b")
+    assert button.text() == "No Layout"
+    tabs.setCurrentIndex(0)
+    assert button.text() == "Grid"
+
+    menu = tabs._layout_menu
+    menu.refresh()
+    marked = [a.text() for a in menu.actions() if "\t" in a.text()]
+    assert marked == ["Grid\t\N{CHECK MARK}"]
+    menu.actions()[0].trigger()
+    assert button.text() == "No Layout"
 
 
 # -- a new pane in the layout ------------------------------------------------
@@ -632,36 +805,40 @@ def add(tabs, qtbot, name: str):
     return pane
 
 
-def test_adding_without_a_layout_makes_a_spiral(tabs, qtbot) -> None:
+def test_adding_without_a_layout_divides_the_longer_side(tabs, qtbot) -> None:
     assert tabs.add_pane() is None
-    tab(tabs, "a")
-    for name in "bcde":
-        assert add(tabs, qtbot, name) is tabs.active_pane()
-    added = rects(tabs)
-    assert len(added) == 5
-    assert_fills_the_tab(tabs)
-
-    tabs.arrange_panes(tiling.SPIRAL)
+    a = tab(tabs, "a")
     qtbot.wait(20)
-    assert near(added, rects(tabs)), (added, rects(tabs))
+    add(tabs, qtbot, "b")
+    add(tabs, qtbot, "c")
+    shown = rects(tabs)
+    assert shown["a"][2] == pytest.approx(500, abs=8)
+    assert shown["b"][0] == shown["c"][0]  # Beside a, one above the other.
+    assert shown["b"][1] < shown["c"][1]
+    assert tabs.layout_name() is None
+
+    tabs.activate_pane(a)
+    tabs.toggle_maximized(a)
+    add(tabs, qtbot, "d")  # By its real size, not the maximized one.
+    assert rects(tabs)["d"][0] == rects(tabs)["a"][0]
 
 
 @pytest.mark.parametrize("layout", [tiling.COLUMNS, tiling.ROWS, tiling.GRID])
 def test_adding_keeps_the_layout_and_the_order(tabs, qtbot, nested, layout) -> None:
-    tabs.arrange_panes(layout)
+    tabs.set_layout(layout)
     tabs.activate_pane(nested[0])  # Last all the same, not beside this one.
     add(tabs, qtbot, "e")
 
     shown = rects(tabs)
     assert list(shown) == ["a", "b", "c", "d", "e"]
-    tabs.arrange_panes(layout)
+    tabs.set_layout(layout)
     qtbot.wait(20)
     assert near(shown, rects(tabs))
 
 
 def test_adding_to_main_and_stack_joins_the_stack(tabs, qtbot, nested) -> None:
     tabs.activate_pane(nested[2])
-    tabs.arrange_panes(tiling.MAIN)
+    tabs.set_layout(tiling.MAIN)
     add(tabs, qtbot, "e")
     add(tabs, qtbot, "f")
 
@@ -673,7 +850,7 @@ def test_adding_to_main_and_stack_joins_the_stack(tabs, qtbot, nested) -> None:
 
 @pytest.mark.parametrize("state", ["minimized", "maximized"])
 def test_adding_beside_hidden_panes(tabs, qtbot, nested, state) -> None:
-    tabs.arrange_panes(tiling.COLUMNS)
+    tabs.set_layout(tiling.COLUMNS)
     b = nested[1]
     if state == "minimized":
         tabs.minimize_pane(b)
@@ -731,13 +908,13 @@ def test_the_menu_follows_the_pane(tabs, qtbot) -> None:
         menu.refresh()
         names = {"Maximize", "Put Back", "Minimize", "Restore Last Minimized"}
         shown = {a.text().split("\t")[0] for a in menu.actions() if a.isEnabled()}
-        return shown & (names | {"Arrange"})
+        return shown & (names | {"Layout"})
 
     tab(tabs, "a")
-    assert enabled() == set()
+    assert enabled() == {"Layout"}
     tabs.split_active(kind=PANE_BROWSER, url="about:blank")
-    assert enabled() == {"Maximize", "Minimize", "Arrange"}
+    assert enabled() == {"Maximize", "Minimize", "Layout"}
     tabs.toggle_maximized()
-    assert enabled() == {"Put Back", "Minimize", "Arrange"}
+    assert enabled() == {"Put Back", "Minimize", "Layout"}
     tabs.minimize_pane()
-    assert enabled() == {"Restore Last Minimized"}
+    assert enabled() == {"Restore Last Minimized", "Layout"}

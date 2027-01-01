@@ -29,8 +29,8 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Maximize a pane, or put it back | `Alt+Shift+M`, or the □ on its name |
 | Minimize a pane | `Alt+Shift+N`, or the – on its name |
 | Restore a minimized pane | Click it under the tab, `Alt+↓` to it and press `Enter`, or `Alt+Shift+R` for the last one |
-| Add a pane to the layout | `Alt+Shift+Enter` |
-| Arrange the panes | The button beside `+`, or `Alt+Shift+L` for the next layout |
+| New pane, where the layout puts it | `Alt+Shift+Enter` |
+| Keep the panes in a layout | The button beside `+`, or `Alt+Shift+L` for the next one |
 | Name a pane | Double-click its name, or right-click → **Pane → Rename...** |
 
 Only shells actually installed on your machine appear under **New Terminal**,
@@ -165,24 +165,32 @@ Splitting, moving or arranging panes puts a maximized one back first. The last
 pane in view cannot be minimized, and if it closes, a minimized one takes its
 place.
 
-### Arranging panes
+### Layouts
 
-The button beside `+` lays out the panes of the tab for you:
+A tab starts with **No Layout**: you divide it up yourself. The button beside
+`+` shows the layout of the tab you are in, and picks another:
 
 | Layout | What you get |
 |---|---|
+| No Layout | Whatever you make of it |
 | Equal Columns | Side by side, all the same width |
 | Equal Rows | Stacked, all the same height |
 | Grid | Rows of columns, as near square as it goes |
 | Main and Stack | The active pane on the left half, the rest stacked on the right |
 | Spiral | Each pane takes half of the space left, winding inwards |
 
-It happens once. After that you can split, drag and resize as usual, or pick a
-layout again. `Alt+Shift+L` steps through them. Minimized panes stay minimized.
+A layout is kept until you pick another. Panes are laid out again whenever one
+is opened, closed, moved, minimized or restored, so splitting right or down
+only decides that the new pane comes after the current one. You can still drag
+a divider, until the next such change.
 
-`Alt+Shift+Enter` opens a new terminal as the last pane of the layout, and lays
-the panes out again to make room. It uses the layout last picked for the tab,
-or Spiral if there is none. Dividers you dragged go back to the layout's sizes.
+Going back to **No Layout** undoes it: the panes return to where they were
+before you picked a layout, with their sizes. Panes opened since then share the
+space of the last one.
+
+`Alt+Shift+L` steps through the layouts, and `Alt+Shift+Enter` opens a new
+terminal at the end of the current one. With no layout, it divides the active
+pane instead, to the right if it is wide and downwards if it is tall.
 
 The **×** at the end of a pane's name closes that pane, as does **Pane →
 Close** (`Alt+Shift+W`) for the active one; closing the last
@@ -229,8 +237,8 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Maximize the pane, or put it back | `Alt+Shift+M` | `Cmd+Opt+Shift+M` |
 | Minimize the pane | `Alt+Shift+N` | `Cmd+Opt+Shift+N` |
 | Restore the last minimized pane | `Alt+Shift+R` | `Cmd+Opt+Shift+R` |
-| New pane in the layout | `Alt+Shift+Enter` | `Cmd+Opt+Shift+Enter` |
-| Arrange the panes in the next layout | `Alt+Shift+L` | `Cmd+Opt+Shift+L` |
+| New pane, where the layout puts it | `Alt+Shift+Enter` | `Cmd+Opt+Shift+Enter` |
+| Next pane layout | `Alt+Shift+L` | `Cmd+Opt+Shift+L` |
 | Follow a link | `Ctrl+click` | `Cmd+click` |
 
 On Windows and Linux, **`Ctrl` is for tabs and `Alt` is for panes**:

@@ -455,12 +455,13 @@ def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
     assert enabled() == set()
     terminal(tabs)
     alone = {
-        "New Pane in Layout",
+        "New Pane",
         "Split Right",
         "Split Down",
         "Browser Right",
         "Browser Down",
         "Rename...",
+        "Layout",
         "Close",
     }
     assert enabled() == alone
@@ -468,7 +469,7 @@ def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
     tabs.split_active(kind=PANE_BROWSER, url="about:blank")
     qtbot.wait(20)
     assert enabled() == {
-        "New Pane in Layout",
+        "New Pane",
         "Split Right",
         "Split Down",
         "Terminal Right",
@@ -478,7 +479,7 @@ def test_the_menu_offers_only_what_is_possible(tabs, qtbot) -> None:
         "Rename...",
         "Maximize",
         "Minimize",
-        "Arrange",
+        "Layout",
         "Close",
     }
 

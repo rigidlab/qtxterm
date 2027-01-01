@@ -366,13 +366,39 @@ def test_arranging_replaces_the_splitters_and_nothing_else(
         tabs.toggle_maximized()
 
     for _ in range(12):
-        tabs.arrange_panes()
+        tabs.next_layout()
         settle(watched.qtbot)
         assert sorted(watched.layout()[0]) == ["a", "b", "c", "d", "e"]
     watched.check(watched.layout())
 
     tabs.close_tab_at(0)
     watched.check([])
+
+
+@pytest.mark.parametrize("end", ["undo", "close tab", "move all away"])
+def test_a_layout_lets_go_of_panes_that_leave(tabs, watched, end) -> None:
+    """It remembers how the panes were before, but not ones since closed."""
+    first = watched.tab("a")
+    watched.split("b")
+    watched.browser_split("page")
+    tabs.set_layout("grid")
+    tabs.close_pane(first)
+    del first
+    watched.check([["b", "page"]])
+
+    if end == "undo":
+        tabs.set_layout(None)
+        watched.check([["b", "page"]])
+        tabs.close_tab_at(0)
+    elif end == "move all away":
+        tabs.move_pane_to_new_tab(tabs.active_pane())
+        tabs.move_active_pane_to_slot(0)
+        watched.check(watched.layout())
+        tabs.close_tab_at(0)
+    else:
+        tabs.close_tab_at(0)
+    watched.check([])
+    assert not tabs._layouts
 
 
 # -- in the middle of a drag ------------------------------------------------
@@ -403,7 +429,7 @@ def test_a_drag_interrupted_from_the_keyboard(tabs, watched, how) -> None:
         tabs.minimize_pane()
         expected = [["other"], ["a", "b"]]
     elif how == "arrange":
-        tabs.arrange_panes("rows")
+        tabs.set_layout("rows")
         expected = [["other"], ["a", "b"]]
     elif how == "close":
         tabs.close_active_pane()

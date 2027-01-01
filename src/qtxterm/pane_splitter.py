@@ -55,6 +55,26 @@ class PaneSplitter(QSplitter):
             if splitter._is_due:
                 splitter.apply_shares()
 
+    @property
+    def is_side_by_side(self) -> bool:
+        return self.orientation() is Qt.Orientation.Horizontal
+
+    def shares(self) -> list[float]:
+        """How the space is shared, whatever of it is hidden just now."""
+        self.remember_shares()
+        return [self._shares.get(part, 1.0) for part in self._parts()]
+
+    def set_shares(self, shares: list[float]) -> None:
+        """Take these up at the next apply_shares()."""
+        self._shares = dict(zip(self._parts(), shares, strict=True))
+        # Until then the sizes are arbitrary, and must not be learnt from.
+        self._is_due = True
+
+    def apply_all_shares(self) -> None:
+        """For this one and those within it, from the outside in."""
+        for splitter in (self, *self.findChildren(PaneSplitter)):
+            splitter.apply_shares()
+
     def share_of(self, part: QWidget) -> float | None:
         return self._shares.get(part)
 
@@ -112,8 +132,7 @@ class PaneSplitter(QSplitter):
         typical = sum(self._shares.values()) / len(self._shares)
         shares = [self._shares.get(part, typical) for part in parts]
         total = sum(self._shares.get(part, typical) for part in shown)
-        side_by_side = self.orientation() is Qt.Orientation.Horizontal
-        extent = self.width() if side_by_side else self.height()
+        extent = self.width() if self.is_side_by_side else self.height()
         extent -= self.handleWidth() * (len(shown) - 1)
         # Scaled to fit exactly: given any other total, setSizes() spreads the
         # difference evenly, which is not in proportion.

@@ -13,6 +13,7 @@ MAIN = "main"
 SPIRAL = "spiral"
 
 # In the order they are offered, and stepped through from the keyboard.
+NO_LAYOUT = "No Layout"
 LAYOUTS = {
     COLUMNS: "Equal Columns",
     ROWS: "Equal Rows",
@@ -76,17 +77,7 @@ def tile(layout: str, count: int) -> Node:
     raise ValueError(f"unknown layout: {layout!r}")
 
 
-def next_layout(current: str | None, count: int) -> str:
-    """The layout after `current` that would look different.
-
-    With two panes most of them are the same two columns, and a key that
-    seems to do nothing reads as broken.
-    """
-    names = list(LAYOUTS)
-    if current not in names:
-        return names[0]
-    at = names.index(current)
-    for name in names[at + 1 :] + names[:at]:
-        if tile(name, count) != tile(current, count):
-            return name
-    return current
+def next_layout(current: str | None) -> str | None:
+    """The layout after `current`, with None, for no layout, after the last."""
+    names = [None, *LAYOUTS]
+    return names[(names.index(current) + 1) % len(names)]

@@ -246,8 +246,8 @@ ACTION_LABELS = {
     MAXIMIZE_PANE: "Maximize pane, or put it back",
     MINIMIZE_PANE: "Minimize pane",
     RESTORE_PANE: "Restore the last minimized pane",
-    ARRANGE_PANES: "Arrange panes in the next layout",
-    ADD_PANE: "New pane in the layout",
+    ARRANGE_PANES: "Next pane layout",
+    ADD_PANE: "New pane",
 }
 
 for _slot in TAB_SLOTS:

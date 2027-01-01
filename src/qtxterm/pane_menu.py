@@ -41,7 +41,7 @@ class PaneMenu(QMenu):
             self._with_keys.append((action, text, shortcut))
             return action
 
-        self._add_action = add("New Pane in Layout", shortcuts.ADD_PANE)
+        self._add_action = add("New Pane", shortcuts.ADD_PANE)
         self._add_action.triggered.connect(lambda: tabs.add_pane())
         self._split_actions = []
         for text, orientation, shortcut in (
@@ -88,7 +88,7 @@ class PaneMenu(QMenu):
         self._minimize_action.triggered.connect(lambda: tabs.minimize_pane())
         self._restore_action = add("Restore Last Minimized", shortcuts.RESTORE_PANE)
         self._restore_action.triggered.connect(lambda: tabs.restore_pane())
-        self._layout_menu = LayoutMenu("Arrange", tabs, self)
+        self._layout_menu = LayoutMenu("Layout", tabs, self)
         self.addMenu(self._layout_menu)
         self.addSeparator()
 
@@ -132,7 +132,7 @@ class PaneMenu(QMenu):
         self._maximize_action.setEnabled(tabs.can_maximize())
         self._minimize_action.setEnabled(tabs.can_minimize())
         self._restore_action.setEnabled(bool(tabs.minimized_panes()))
-        self._layout_menu.setEnabled(tabs.can_arrange())
+        self._layout_menu.setEnabled(has_pane)
 
         self._tab_menu.clear()
         for index in range(tabs.count()):
