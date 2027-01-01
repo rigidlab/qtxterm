@@ -143,8 +143,9 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
         ["Alt+Shift+Enter", "Alt+Shift+Return"],
         ["Ctrl+Alt+Shift+Enter", "Ctrl+Alt+Shift+Return"],
     ),
-    # The usual key on each. F11 shows the desktop on macOS.
-    FULL_SCREEN: (["F11"], ["Meta+Ctrl+F"]),
+    # The usual key on each. F11 shows the desktop on macOS. Alt+Shift+F is an
+    # alternative, in the pattern of the other pane keys.
+    FULL_SCREEN: (["F11", "Alt+Shift+F"], ["Meta+Ctrl+F"]),
 }
 
 # The tabs reachable by number, counted from 0 to match the "0:bash" on each

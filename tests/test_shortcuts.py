@@ -102,8 +102,10 @@ def test_windows_split_covers_both_spellings_of_each_chord(on_windows) -> None:
 def test_ctrl_is_for_tabs_and_alt_is_for_panes(on_windows) -> None:
     """The one rule to remember, so no action may be an exception to it."""
     for action in shortcuts.all_actions():
-        about_panes = "pane" in action or action.startswith("split_")
+        about_panes = "pane" in action or action.startswith(("split_", "full_"))
         for sequence in shortcuts.sequences_for(action):
+            if sequence == "F11":  # Every app's key for it, with no modifier.
+                continue
             assert ("Alt+" in sequence) is about_panes, (action, sequence)
             assert not (about_panes and "Ctrl+" in sequence), (action, sequence)
 

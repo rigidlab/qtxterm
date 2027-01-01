@@ -27,7 +27,7 @@ side-by-side list is under [Keyboard shortcuts](#keyboard-shortcuts).
 | Move a pane to another tab | `Alt+Shift+0` ... `Alt+Shift+9`, `Alt+Shift+PgDown` / `Alt+Shift+PgUp`, or right-click → **Pane → Move to Tab** |
 | Pull a pane into its own tab | `Alt+Shift+T`, or right-click → **Pane → Move to New Tab** |
 | Maximize a pane, or put it back | `Alt+Shift+M`, or the □ on its name |
-| Give a pane the whole screen | `F11`, and again to leave |
+| Give a pane the whole screen | `F11` or `Alt+Shift+F`, and again to leave |
 | Minimize a pane | `Alt+Shift+N`, or the – on its name |
 | Restore a minimized pane | Click it under the tab, `Alt+↓` to it and press `Enter`, or `Alt+Shift+R` for the last one |
 | New pane, where the layout puts it | `Alt+Shift+Enter` |
@@ -168,13 +168,13 @@ the last pane in view closes instead, a minimized one takes its place.
 
 ### Full screen
 
-`F11` gives the active pane the whole screen: no menus, tabs, sidebar or status
-bar, only its name along the edge. `F11` again, or the button on its name, puts
-everything back. Shortcuts keep working meanwhile, so you can split the pane,
+`F11` or `Alt+Shift+F` gives the active pane the whole screen: no menus, tabs,
+sidebar or status bar, only its name along the edge. The same key again, or the
+button on its name, puts everything back. Shortcuts keep working meanwhile, so you can split the pane,
 or go to another tab with `Ctrl+Tab`. Right-click for the menus.
 
-If a program in the terminal needs `F11` itself, give full screen another key
-in **File -> Keyboard Shortcuts...**.
+If a program in the terminal needs `F11` itself, remove it from full screen in
+**File -> Keyboard Shortcuts...** and use `Alt+Shift+F`.
 
 ### Layouts
 
@@ -246,7 +246,7 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Move the pane to tab 0-8, or the last with 9 | `Alt+Shift+0`..`Alt+Shift+9` | `Cmd+Opt+Shift+0`..`9` |
 | Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
 | Maximize the pane, or put it back | `Alt+Shift+M` | `Cmd+Opt+Shift+M` |
-| Full screen, or leave it | `F11` | `Ctrl+Cmd+F` |
+| Full screen, or leave it | `F11` or `Alt+Shift+F` | `Ctrl+Cmd+F` |
 | Minimize the pane | `Alt+Shift+N` | `Cmd+Opt+Shift+N` |
 | Restore the last minimized pane | `Alt+Shift+R` | `Cmd+Opt+Shift+R` |
 | New pane, where the layout puts it | `Alt+Shift+Enter` | `Cmd+Opt+Shift+Enter` |
