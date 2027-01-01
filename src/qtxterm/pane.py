@@ -100,6 +100,8 @@ class PaneWidget(QWidget):
         # pane for the same reason as its name.
         self.minimized_order: int | None = None
         self.is_maximized = False
+        # Whether its window is, which the button for it then leaves.
+        self.in_full_screen = False
         self._shows_restore = False
 
     @property
@@ -179,9 +181,10 @@ class PaneWidget(QWidget):
             self._label_position,
             self._label_prefix,
         )
-        if state == current and self._shows_restore == self.is_maximized:
+        shows_restore = self.is_maximized or self.in_full_screen
+        if state == current and self._shows_restore == shows_restore:
             return
-        self._shows_restore = self.is_maximized
+        self._shows_restore = shows_restore
         # The first time too: a pane is built without room for the strip.
         resized = self._number == 0 or label_position != self._label_position
         (
@@ -218,10 +221,11 @@ class PaneWidget(QWidget):
     def _button_rects(self) -> dict[str, QRectF]:
         """The squares at the right end of the strip, from the left.
 
-        A pane with its tab to itself has nothing to be maximized over.
+        A pane with its tab to itself has nothing to be maximized over, but
+        in full screen the same button is the way out.
         """
         names = [MINIMIZE, CLOSE]
-        if self._in_split or self.is_maximized:
+        if self._in_split or self._shows_restore:
             names = [MINIMIZE, MAXIMIZE, CLOSE]
         strip = self._strip_rect()
         side = strip.height()
@@ -315,11 +319,12 @@ class PaneWidget(QWidget):
         # By hand rather than setToolTip(), which would show it over the
         # pane's content too.
         if event.type() == QEvent.Type.ToolTip and self._in_strip(QPointF(event.pos())):
+            maximize = "Put the pane back" if self.is_maximized else "Maximize pane"
             tips = {
                 None: "Drag to move, double-click to rename",
                 CLOSE: "Close pane",
                 MINIMIZE: "Minimize pane",
-                MAXIMIZE: "Put the pane back" if self.is_maximized else "Maximize pane",
+                MAXIMIZE: "Leave full screen" if self.in_full_screen else maximize,
             }
             QToolTip.showText(
                 event.globalPos(),
@@ -350,7 +355,7 @@ class PaneWidget(QWidget):
             painter.drawLine(box.topRight(), box.bottomLeft())
         elif name == MINIMIZE:
             painter.drawLine(box.bottomLeft(), box.bottomRight())
-        elif self.is_maximized:
+        elif self._shows_restore:
             # Two overlapping windows, the usual sign for "put it back".
             step = arm / 2
             painter.drawRect(box.adjusted(-step, step, -step, step))

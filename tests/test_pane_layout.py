@@ -1034,3 +1034,114 @@ def test_the_menu_follows_the_pane(tabs, qtbot) -> None:
     assert enabled() == {"Minimize", "Restore Last Minimized", "Layout"}
     tabs.minimize_pane()
     assert enabled() == {"Restore Last Minimized", "Layout"}
+
+
+# -- full screen ------------------------------------------------------------
+
+
+def chrome(window) -> list[bool]:
+    tabs = window._tabs
+    corner = tabs.cornerWidget(Qt.Corner.TopRightCorner)
+    bars = (window.menuBar(), window.statusBar(), window._sidebar_dock)
+    return [w.isVisible() for w in (*bars, tabs.tabBar(), corner)]
+
+
+@pytest.mark.parametrize("count", [1, 3])
+@pytest.mark.parametrize("sidebar", [True, False])
+def test_full_screen_shows_one_pane_and_nothing_else(
+    window, qtbot, count, sidebar
+) -> None:
+    tabs = window._tabs
+    window._sidebar_dock.setVisible(sidebar)
+    tab(tabs, "a")
+    for name in "bc"[: count - 1]:
+        split(tabs, qtbot, name)
+    qtbot.wait(20)
+    pane, before, shown = tabs.active_pane(), rects(tabs), chrome(window)
+
+    press(tabs, qtbot, shortcuts.FULL_SCREEN)
+    qtbot.wait(50)
+    assert window.isFullScreen()
+    assert not any(chrome(window))
+    assert list(rects(tabs)) == [pane.custom_name]
+    assert pane.height() > window.height() - 8 and pane.width() > window.width() - 8
+
+    click(pane, "maximize")  # The way out for whoever does not know the key.
+    qtbot.wait(50)
+    assert not window.isFullScreen()
+    assert chrome(window) == shown
+    assert window._sidebar_dock.isVisible() is sidebar
+    assert near(before, rects(tabs)), (before, rects(tabs))
+    assert ("maximize" in pane._button_rects()) is (count > 1)
+
+
+def test_full_screen_leaves_a_maximized_pane_maximized(window, qtbot) -> None:
+    tabs = window._tabs
+    tab(tabs, "a")
+    b = split(tabs, qtbot, "b")
+    tabs.toggle_maximized(b)
+    window.toggle_full_screen()
+    window.toggle_full_screen()
+    assert b.is_maximized
+
+
+def test_working_in_full_screen(window, qtbot) -> None:
+    tabs = window._tabs
+    other = tab(tabs, "other")
+    tab(tabs, "a")
+    b = split(tabs, qtbot, "b")
+    tabs.minimize_pane(b)
+    window.toggle_full_screen()
+    assert not window._minimized_bar.isVisible()
+    split(tabs, qtbot, "c")
+    assert set(rects(tabs)) == {"a", "c"}
+    press(tabs, qtbot, shortcuts.NEXT_TAB)
+    assert tabs.active_pane() is other
+    assert not any(chrome(window))
+
+    # Nothing else says how to get them back.
+    tabs.minimize_pane()
+    assert window._minimized_bar.isVisible()
+    window.toggle_full_screen()
+    assert all(chrome(window))
+    tabs.setCurrentIndex(1)
+    qtbot.wait(20)
+    assert set(rects(tabs)) == {"a", "c"}
+
+
+@pytest.mark.parametrize("how", ["desktop", "last tab closes", "pane closes"])
+def test_other_ways_out_of_full_screen(window, qtbot, how) -> None:
+    tabs = window._tabs
+    window.toggle_full_screen()
+    assert not window.isFullScreen()  # There is no pane to show.
+    tab(tabs, "a")
+    if how == "pane closes":
+        split(tabs, qtbot, "b")
+    window.toggle_full_screen()
+    if how == "desktop":
+        window.showNormal()
+    else:
+        tabs.close_active_pane()
+    qtbot.wait(50)
+    if how == "pane closes":  # The one left takes over.
+        assert window.isFullScreen() and set(rects(tabs)) == {"a"}
+        window.toggle_full_screen()
+    assert not window.isFullScreen()
+    assert window.menuBar().isVisible() and not tabs.is_full_screen
+
+
+def test_closing_in_full_screen_is_not_remembered(qtbot, tmp_path) -> None:
+    def make() -> MainWindow:
+        path = str(tmp_path / "full.ini")
+        window = MainWindow(settings=QSettings(path, QSettings.Format.IniFormat))
+        qtbot.addWidget(window)
+        window.show()
+        return window
+
+    first = make()
+    tab(first._tabs, "a")
+    first.toggle_full_screen()
+    first.close()
+    second = make()
+    assert not second.isFullScreen()
+    assert second._sidebar_dock.isVisible() and second.menuBar().isVisible()

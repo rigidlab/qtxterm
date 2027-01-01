@@ -88,6 +88,7 @@ MINIMIZE_PANE = "minimize_pane"
 RESTORE_PANE = "restore_pane"
 ARRANGE_PANES = "arrange_panes"
 ADD_PANE = "add_pane"
+FULL_SCREEN = "full_screen"
 
 # action -> (Windows/Linux, macOS). Both are lists because one action often
 # needs several spellings to be reachable at all.
@@ -142,6 +143,8 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
         ["Alt+Shift+Enter", "Alt+Shift+Return"],
         ["Ctrl+Alt+Shift+Enter", "Ctrl+Alt+Shift+Return"],
     ),
+    # The usual key on each. F11 shows the desktop on macOS.
+    FULL_SCREEN: (["F11"], ["Meta+Ctrl+F"]),
 }
 
 # The tabs reachable by number, counted from 0 to match the "0:bash" on each
@@ -248,6 +251,7 @@ ACTION_LABELS = {
     RESTORE_PANE: "Restore the last minimized pane",
     ARRANGE_PANES: "Next pane layout",
     ADD_PANE: "New pane",
+    FULL_SCREEN: "Full screen, or leave it",
 }
 
 for _slot in TAB_SLOTS:

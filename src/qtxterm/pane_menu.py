@@ -84,6 +84,8 @@ class PaneMenu(QMenu):
 
         self._maximize_action = add("Maximize", shortcuts.MAXIMIZE_PANE)
         self._maximize_action.triggered.connect(lambda: tabs.toggle_maximized())
+        self._full_screen_action = add("Full Screen", shortcuts.FULL_SCREEN)
+        self._full_screen_action.triggered.connect(tabs.full_screen_toggled)
         self._minimize_action = add("Minimize", shortcuts.MINIMIZE_PANE)
         self._minimize_action.triggered.connect(lambda: tabs.minimize_pane())
         self._restore_action = add("Restore Last Minimized", shortcuts.RESTORE_PANE)
@@ -133,6 +135,11 @@ class PaneMenu(QMenu):
                 tabs.menu_text("Put Back", shortcuts.MAXIMIZE_PANE)
             )
         self._maximize_action.setEnabled(tabs.can_maximize())
+        if tabs.is_full_screen:
+            self._full_screen_action.setText(
+                tabs.menu_text("Leave Full Screen", shortcuts.FULL_SCREEN)
+            )
+        self._full_screen_action.setEnabled(has_pane or tabs.is_full_screen)
         self._minimize_action.setEnabled(tabs.can_minimize())
         self._restore_action.setEnabled(bool(tabs.minimized_panes()))
         self._layout_menu.setEnabled(has_tab)

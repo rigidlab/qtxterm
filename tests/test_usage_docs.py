@@ -41,6 +41,7 @@ DOCUMENTED_ACTIONS = [
     shortcuts.RESTORE_PANE,
     shortcuts.ARRANGE_PANES,
     shortcuts.ADD_PANE,
+    shortcuts.FULL_SCREEN,
 ]
 
 

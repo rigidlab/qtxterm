@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QLockFile, QPoint, QSettings, Qt
+from PySide6.QtCore import QEvent, QLockFile, QPoint, QSettings, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QApplication,
@@ -37,6 +37,7 @@ from qtxterm.keybindings import KeybindingStore
 from qtxterm.keybindings_dialog import KeybindingsDialog
 from qtxterm.menu_prefs import ContextMenuOrderStore
 from qtxterm.minimized_bar import MinimizedBar
+from qtxterm.pane import PaneWidget
 from qtxterm.pane_menu import PaneMenu
 from qtxterm.preferences_dialog import PreferencesDialog
 from qtxterm.preset_menu import (
@@ -228,6 +229,12 @@ class MainWindow(QMainWindow):
         self._tabs.context_menu_requested.connect(self._show_terminal_context_menu)
 
         self._tabs.page_menu_requested.connect(self._show_page_menu)
+        # While in full screen: what to show again after it, and the pane that
+        # was maximized for it.
+        self._hidden_for_full_screen: list[QWidget] = []
+        self._full_screen_pane: PaneWidget | None = None
+        self._tabs.full_screen_toggled.connect(self.toggle_full_screen)
+        self._tabs.all_tabs_closed.connect(self.leave_full_screen)
 
         self._build_help_menu()
 
@@ -251,6 +258,50 @@ class MainWindow(QMainWindow):
         menu.addSeparator()
         menu.addMenu(PaneMenu("Pane", self._tabs, menu))
         menu.popup(global_pos)
+
+    def toggle_full_screen(self) -> None:
+        """Give the active pane the whole screen, or put everything back."""
+        if self._tabs.is_full_screen:
+            self.leave_full_screen()
+            return
+        pane = self._tabs.active_pane()
+        if pane is None:
+            return
+        if not pane.is_maximized and self._tabs.toggle_maximized(pane):
+            self._full_screen_pane = pane
+        self._hidden_for_full_screen = [
+            widget
+            for widget in (self.menuBar(), self.statusBar(), self._sidebar_dock)
+            if not widget.isHidden()
+        ]
+        for widget in self._hidden_for_full_screen:
+            widget.hide()
+        self._tabs.set_full_screen(True)
+        self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
+        pane.focus_pane()
+
+    def leave_full_screen(self) -> None:
+        if not self._tabs.is_full_screen:
+            return
+        pane, self._full_screen_pane = self._full_screen_pane, None
+        # Its tab may have been split or rearranged since, or it may be gone.
+        if (
+            pane is not None
+            and self._tabs.tab_index_of(pane) != -1
+            and pane.is_maximized
+        ):
+            self._tabs.toggle_maximized(pane)
+        self._tabs.set_full_screen(False)
+        for widget in self._hidden_for_full_screen:
+            widget.show()
+        self._hidden_for_full_screen = []
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowFullScreen)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        # The desktop has its own ways out of full screen.
+        if event.type() == QEvent.Type.WindowStateChange and not self.isFullScreen():
+            self.leave_full_screen()
 
     def _apply_qt_theme(self) -> None:
         app = QApplication.instance()
@@ -421,6 +472,8 @@ class MainWindow(QMainWindow):
         ).exec()
 
     def closeEvent(self, event) -> None:
+        # Or the next window would open in it, without its menus and sidebar.
+        self.leave_full_screen()
         self._save_window_state()
         self._tabs.close_all_tabs()
         super().closeEvent(event)

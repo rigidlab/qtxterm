@@ -118,9 +118,13 @@ class MinimizedBar(QWidget):
             self._row.addStretch(1)
             if selected is not None:
                 self._select_pane(selected)
-        self.setVisible(bool(shown))
+        # Out of the way in full screen, unless there is nothing else to see.
+        covered = self._tabs.is_full_screen and bool(self._tabs.visible_panes())
+        self.setVisible(bool(shown) and not covered)
 
     def _enter(self, pane: PaneWidget | None) -> None:
+        if self.isHidden():
+            return
         panes = [shown for shown, _label in self._shown]
         self._select(panes.index(pane) if pane in panes else 0)
 

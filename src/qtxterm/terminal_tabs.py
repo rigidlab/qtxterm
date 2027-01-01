@@ -54,6 +54,8 @@ class TerminalTabWidget(QTabWidget):
     all_tabs_closed = Signal()
     # Panes came, went, moved, were renamed, minimized or brought back.
     panes_changed = Signal()
+    # Asked to enter or leave full screen, which is up to the window.
+    full_screen_toggled = Signal()
     # The keyboard goes to the minimized panes: to the one given, or the first.
     minimized_bar_entered = Signal(object)
     # Re-emitted from whichever tab was right-clicked, so listeners wire up
@@ -77,6 +79,7 @@ class TerminalTabWidget(QTabWidget):
         self._shortcuts: list[QShortcut] = []
         self._pane_drag = PaneDrag(self)
         self._minimized_count = itertools.count()
+        self._full_screen = False
         # Two layers: the automatic name (shell name, or a browser tab's
         # host) and an optional user-set one that overrides it. Kept apart so
         # a rename isn't silently overwritten the next time the automatic name
@@ -252,6 +255,7 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.MOVE_PANE_RIGHT, lambda: self.move_active_pane(1, 0))
         register(shortcuts.MOVE_PANE_UP, lambda: self.move_active_pane(0, -1))
         register(shortcuts.MOVE_PANE_DOWN, lambda: self.move_active_pane(0, 1))
+        register(shortcuts.FULL_SCREEN, self.full_screen_toggled.emit)
         register(shortcuts.MAXIMIZE_PANE, lambda: self.toggle_maximized())
         register(shortcuts.MINIMIZE_PANE, lambda: self.minimize_pane())
         register(shortcuts.RESTORE_PANE, lambda: self.restore_pane())
@@ -352,7 +356,7 @@ class TerminalTabWidget(QTabWidget):
             lambda p=pane: QTimer.singleShot(0, self, lambda: self.close_pane(p))
         )
         pane.minimize_requested.connect(lambda p=pane: self.minimize_pane(p))
-        pane.maximize_requested.connect(lambda p=pane: self.toggle_maximized(p))
+        pane.maximize_requested.connect(lambda p=pane: self._on_maximize(p))
         self._pane_drag.watch(pane)
 
     def activate_pane(self, pane: PaneWidget) -> None:
@@ -1001,6 +1005,24 @@ class TerminalTabWidget(QTabWidget):
         self._schedule_background_refresh()
         return True
 
+    def _on_maximize(self, pane: PaneWidget) -> None:
+        if self._full_screen:
+            self.full_screen_toggled.emit()
+        else:
+            self.toggle_maximized(pane)
+
+    @property
+    def is_full_screen(self) -> bool:
+        return self._full_screen
+
+    def set_full_screen(self, on: bool) -> None:
+        """Show panes and nothing else, for a window that is in full screen."""
+        self._full_screen = on
+        self.tabBar().setVisible(not on)
+        self.cornerWidget(Qt.Corner.TopRightCorner).setVisible(not on)
+        self._refresh_pane_indicators()
+        self._schedule_background_refresh()
+
     def toggle_maximized(self, pane: PaneWidget | None = None) -> bool:
         """Give a pane, or the active one, its whole tab - or put it back."""
         pane = pane or self.active_pane()
@@ -1191,6 +1213,7 @@ class TerminalTabWidget(QTabWidget):
             in_view = len(self._visible_in(self.widget(i)))
             active = self._focused_panes.get(self.widget(i))
             for number, pane in enumerate(panes, start=1):
+                pane.in_full_screen = self._full_screen
                 pane.set_pane_state(
                     in_view > 1,
                     in_view == 1 or pane is active,
