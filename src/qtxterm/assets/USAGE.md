@@ -106,14 +106,14 @@ highlight colour whenever a tab has more than one. That outline matters:
 sidebar buttons, the Command menu and Selection Actions all go to the active
 pane, so it answers "where will this land?".
 
-Every pane shows a name along its bottom edge: a letter,
+Every pane shows a name along its top edge: a letter,
 counted left to right and top to bottom, then its shell or, for a browser,
 its site (`a:pwsh`, `b:example.com`). The active pane's name is bold and in the highlight colour.
 Double-click a name, or use **Pane → Rename...**, to call a pane something
 more useful, like `b:server`. Leave the name blank to go back to the shell
 name. A pane keeps its name when you move it, even into a new tab, while its
-letter always follows where it sits now. To put the names along the top
-instead, change **Pane names** in Preferences; to number panes from 0 like
+letter always follows where it sits now. To put the names along the
+bottom instead, change **Pane names** in Preferences; to number panes from 0 like
 the tabs (`0:pwsh`, `1:bash`) rather than lettering them, change **Pane
 prefix**.
 

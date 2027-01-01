@@ -1693,7 +1693,7 @@ def test_panes_can_be_numbered_from_zero_like_tabs(qtbot, tmp_path: Path) -> Non
     assert (first.pane_label, second.pane_label) == ("0:bash", "1:bash")
 
 
-def test_the_name_strip_is_at_the_bottom_by_default(qtbot) -> None:
+def test_the_name_strip_is_at_the_top_by_default(qtbot) -> None:
     tabs = make_tabs(qtbot)
     first = tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
     alone = first.layout().contentsMargins()
@@ -1702,13 +1702,15 @@ def test_the_name_strip_is_at_the_bottom_by_default(qtbot) -> None:
         Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
     )
 
-    assert alone.bottom() > alone.top()
+    assert alone.top() > alone.bottom()
     # So splitting does not take a row off the terminal to make room for it.
     assert first.layout().contentsMargins() == alone
 
 
-def test_the_name_strip_moves_to_the_top_when_preferred(qtbot, tmp_path: Path) -> None:
-    from qtxterm.appearance import PANE_LABEL_TOP
+def test_the_name_strip_moves_to_the_bottom_when_preferred(
+    qtbot, tmp_path: Path
+) -> None:
+    from qtxterm.appearance import PANE_LABEL_BOTTOM
 
     store = make_appearance_store(tmp_path)
     tabs = TerminalTabWidget(appearance_store=store)
@@ -1717,12 +1719,12 @@ def test_the_name_strip_moves_to_the_top_when_preferred(qtbot, tmp_path: Path) -
     tabs.split_active(
         Qt.Orientation.Horizontal, shell="/bin/bash", pty_session=FakePtySession()
     )
-    at_bottom = first.layout().contentsMargins()
+    at_top = first.layout().contentsMargins()
 
     # Saving preferences applies to panes already open, not just new ones.
-    store.save(replace(store.current, pane_label_position=PANE_LABEL_TOP))
+    store.save(replace(store.current, pane_label_position=PANE_LABEL_BOTTOM))
 
-    at_top = first.layout().contentsMargins()
+    at_bottom = first.layout().contentsMargins()
     assert at_top.top() == at_bottom.bottom()
     assert at_top.bottom() == at_bottom.top()
 
@@ -1736,8 +1738,8 @@ def test_double_clicking_the_label_prompts_for_a_name(qtbot, monkeypatch) -> Non
         pane_module.QInputDialog, "getText", lambda *_a, **_k: ("logs", True)
     )
 
-    # Clicking the content doesn't rename; clicking the strip at the bottom does.
-    qtbot.mouseDClick(first, Qt.MouseButton.LeftButton, pos=QPoint(20, 2))
-    assert first.pane_label == "a:bash"
+    # Clicking the content doesn't rename; clicking the strip at the top does.
     qtbot.mouseDClick(first, Qt.MouseButton.LeftButton, pos=QPoint(20, 197))
+    assert first.pane_label == "a:bash"
+    qtbot.mouseDClick(first, Qt.MouseButton.LeftButton, pos=QPoint(20, 2))
     assert first.pane_label == "a:logs"

@@ -145,18 +145,16 @@ def test_the_default_background_strength_keeps_text_readable() -> None:
     assert 0 < DEFAULT_BACKGROUND_OPACITY <= 50
 
 
-def test_pane_label_position_round_trips_and_defaults_to_bottom(
-    tmp_path: Path,
-) -> None:
+def test_pane_label_position_round_trips_and_defaults_to_top(tmp_path: Path) -> None:
     from qtxterm.appearance import PANE_LABEL_BOTTOM, PANE_LABEL_TOP
 
     store = AppearanceStore(make_settings(tmp_path))
-    assert store.current.pane_label_position == PANE_LABEL_BOTTOM
+    assert store.current.pane_label_position == PANE_LABEL_TOP
 
-    store.save(replace(store.current, pane_label_position=PANE_LABEL_TOP))
+    store.save(replace(store.current, pane_label_position=PANE_LABEL_BOTTOM))
 
     reloaded = AppearanceStore(make_settings(tmp_path))
-    assert reloaded.current.pane_label_position == PANE_LABEL_TOP
+    assert reloaded.current.pane_label_position == PANE_LABEL_BOTTOM
 
 
 def test_an_unknown_pane_label_position_falls_back(tmp_path: Path) -> None:

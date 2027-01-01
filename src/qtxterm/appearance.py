@@ -42,17 +42,16 @@ MIN_BACKGROUND_OPACITY = 0
 MAX_BACKGROUND_OPACITY = 100
 DEFAULT_BACKGROUND_OPACITY = 30
 
-# Where a pane shows its name. Bottom by default, so the first line
-# of every pane sits level with its neighbours' and the name reads like a
-# status line rather than a window title.
+# Where a pane shows its name. Top by default, which is where people look for
+# the buttons to minimize, maximize and close that share the strip with it.
 PANE_LABEL_TOP = "top"
 PANE_LABEL_BOTTOM = "bottom"
-PANE_LABEL_POSITIONS = (PANE_LABEL_BOTTOM, PANE_LABEL_TOP)
+PANE_LABEL_POSITIONS = (PANE_LABEL_TOP, PANE_LABEL_BOTTOM)
 PANE_LABEL_POSITION_LABELS = {
-    PANE_LABEL_BOTTOM: "Bottom of the pane",
     PANE_LABEL_TOP: "Top of the pane",
+    PANE_LABEL_BOTTOM: "Bottom of the pane",
 }
-DEFAULT_PANE_LABEL_POSITION = PANE_LABEL_BOTTOM
+DEFAULT_PANE_LABEL_POSITION = PANE_LABEL_TOP
 
 # What goes before a pane's name. Letters by default, so "a:pwsh" can't be
 # mistaken for the tab's "0:pwsh"; numbers count from 0 like the tabs do.
