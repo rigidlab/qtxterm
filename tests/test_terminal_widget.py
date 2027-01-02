@@ -257,7 +257,8 @@ def test_only_the_last_of_several_quick_sizes_reaches_the_page(qtbot) -> None:
     qtbot.addWidget(widget)
     widget.resize(600, 400)
     widget.show()
-    widget._script_loaded = True
+    # Loading pushes the size too, so it has to be over before counting.
+    qtbot.waitUntil(lambda: widget._script_loaded, timeout=10000)
     qtbot.wait(150)
     pushed: list[str] = []
     widget._view.page().runJavaScript = lambda script, *_: pushed.append(script)

@@ -989,7 +989,9 @@ def test_adding_beside_a_browser_opens_a_terminal(tabs, qtbot) -> None:
 @pytest.mark.parametrize("key", [Qt.Key.Key_Return, Qt.Key.Key_Enter])
 def test_both_enter_keys_add_a_pane(tabs, qtbot, key) -> None:
     tab(tabs, "a")
-    held = Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier
+    # macOS has its own modifiers for this.
+    chord = QKeySequence(shortcuts.sequences_for(shortcuts.ADD_PANE)[0])[0]
+    held = chord.keyboardModifiers()
     qtbot.keyClick(tabs.window().windowHandle(), key, held)
     assert len(tabs.panes_in_current_tab()) == 2
 

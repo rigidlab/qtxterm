@@ -16,7 +16,6 @@ from __future__ import annotations
 import gc
 import os
 import signal
-import socket
 import sys
 import weakref
 from pathlib import Path
@@ -27,7 +26,7 @@ from PySide6.QtCore import QCoreApplication, QEvent, QPoint, QPointF, QSettings,
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QApplication, QMenu, QSplitter
 
-from conftest import FakePtySession
+from conftest import FakePtySession, refusing_port
 from qtxterm import browser_widget, terminal_widget
 from qtxterm.browser_widget import BrowserWidget
 from qtxterm.exit_prefs import CLOSE_CLEAN, PaneExitStore
@@ -313,11 +312,8 @@ def test_a_page_waiting_for_its_server_stops_when_closed(
 ) -> None:
     monkeypatch.setattr(browser_widget, "RETRY_INTERVAL_MS", 50)
     watched.tab("a")
-    # Bound but not listening: the port is ours, and connecting is refused.
-    refusing = socket.socket()
-    refusing.bind(("127.0.0.1", 0))
-    port = refusing.getsockname()[1]
-    pane = tabs.split_active(kind=PANE_BROWSER, url=f"127.0.0.1:{port}")
+    url = f"127.0.0.1:{refusing_port()}"
+    pane = tabs.split_active(kind=PANE_BROWSER, url=url)
     watched._remember("page", pane)
     pane.wait_for_server()
     timer = pane._retry_timer
@@ -327,7 +323,6 @@ def test_a_page_waiting_for_its_server_stops_when_closed(
     tabs.close_pane(pane)
     assert not timer.isActive()
 
-    refusing.close()
     del pane, timer
     watched.check([["a"]])
 

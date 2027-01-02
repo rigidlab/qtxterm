@@ -1,6 +1,19 @@
 from __future__ import annotations
 
+import socket
+
 from qtxterm.pty_backend.base import PtySession
+
+
+def refusing_port() -> int:
+    """A port on this machine where connecting is refused.
+
+    Nothing holds it: macOS ignores a connection to a port that is bound but
+    not listening, rather than refusing it.
+    """
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 class FakePtySession(PtySession):
