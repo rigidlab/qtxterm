@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 from qtxterm.appearance import Appearance
 from qtxterm.pane import PANE_BORDER_WIDTH, PaneWidget
 from qtxterm.pty_backend import PtySession, create_pty_session, default_shell
-from qtxterm.shell_integration import decorate, path_from_osc7
+from qtxterm.shell_integration import decorate, is_interactive_shell, path_from_osc7
 from qtxterm.terminal_bridge import TerminalBridge
 
 ASSETS_DIR = Path(__file__).parent / "assets"
@@ -111,6 +111,7 @@ class TerminalWidget(PaneWidget):
         self._pty = pty_session or create_pty_session()
         self.is_pty_started = False
         self._is_shut_down = False
+        self._was_typed_in = False
         self._selection = ""
         # Where the shell says it is, kept fresh by OSC 7, and where it was
         # asked to start. The second is the answer until the first arrives,
@@ -149,6 +150,7 @@ class TerminalWidget(PaneWidget):
         self._pending_background_geometry: tuple[int, int, int, int] | None = None
         self._bridge.script_loaded.connect(self._on_script_loaded)
         self._bridge.terminal_ready.connect(self._on_terminal_ready)
+        self._bridge.input_received.connect(self._note_typing)
         self._bridge.input_received.connect(self._pty.write)
         self._bridge.resize_requested.connect(self._pty.resize)
         self._resize_timer = QTimer(self)
@@ -282,6 +284,25 @@ class TerminalWidget(PaneWidget):
         self._pty.start(command, cols, rows, cwd=self._start_cwd, env=env)
         self.is_pty_started = True
         self.pty_started.emit()
+
+    def _note_typing(self, data: str) -> None:
+        # What the terminal sends by itself, such as where the cursor is when
+        # a program asks, starts with Esc. So do arrow keys and pasted text,
+        # but no shell is left with only those.
+        if not data.startswith("\x1b"):
+            self._was_typed_in = True
+
+    @property
+    def was_left_by_user(self) -> bool:
+        """Whether the shell that exited was left on purpose, not a failure.
+
+        One that fails to start does so before anything is typed in it.
+        """
+        return (
+            self._was_typed_in
+            and is_interactive_shell(self._command)
+            and not self._pty.was_killed
+        )
 
     def _on_cwd_changed(self, uri: str) -> None:
         path = path_from_osc7(uri)

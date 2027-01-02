@@ -174,6 +174,22 @@ def test_the_exit_code_is_the_shells_own(
 
 
 @posix_only
+@pytest.mark.parametrize(
+    ("script", "killed"), [("kill -9 $$", True), ("exit 137", False)]
+)
+def test_killed_is_told_from_an_exit_code_that_says_so(
+    qtbot, script: str, killed: bool
+) -> None:
+    session = create_pty_session()
+    with qtbot.waitSignal(session.exited, timeout=5000) as exited:
+        session.start(["/bin/sh", "-c", script], cols=80, rows=24)
+
+    assert exited.args == [137]
+    assert session.was_killed is killed
+    session.close()
+
+
+@posix_only
 def test_a_program_that_closes_its_terminal_has_not_exited(qtbot) -> None:
     """Reading ends long before the program does, and nothing may wait for it."""
     session = create_pty_session()

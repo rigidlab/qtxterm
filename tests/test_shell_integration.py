@@ -4,7 +4,14 @@ from __future__ import annotations
 
 import os
 
-from qtxterm.shell_integration import POWERSHELL_HOOK, decorate, path_from_osc7
+import pytest
+
+from qtxterm.shell_integration import (
+    POWERSHELL_HOOK,
+    decorate,
+    is_interactive_shell,
+    path_from_osc7,
+)
 
 
 def test_powershell_dot_sources_the_hook_after_the_users_profile() -> None:
@@ -65,3 +72,23 @@ def test_payloads_that_name_no_directory() -> None:
     assert path_from_osc7("") is None
     assert path_from_osc7("   ") is None
     assert path_from_osc7("file://desktop") is None
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        (["/bin/bash"], True),
+        (["/usr/bin/zsh", "-l"], True),
+        (["C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"], True),
+        (["wsl.exe", "-d", "Ubuntu"], True),
+        (["wsl.exe", "-d", "Ubuntu", "make"], False),
+        (["bash", "-lc", "make"], False),
+        (["bash", "build.sh"], False),
+        (["ssh", "example.com"], False),
+        ([], False),
+    ],
+)
+def test_a_shell_to_type_in_is_told_from_one_running_a_script(
+    command: list[str], expected: bool
+) -> None:
+    assert is_interactive_shell(command) is expected

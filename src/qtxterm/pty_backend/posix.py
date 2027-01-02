@@ -105,6 +105,12 @@ class PosixPtySession(PtySession):
                 return
         self._emit_from_reader(self.exited, self._process.exit_code)
 
+    @property
+    def was_killed(self) -> bool:
+        # The exit code cannot say: 130 is also what a shell passes on after
+        # a command was stopped with Ctrl+C.
+        return self._process is not None and self._process.signalstatus is not None
+
     def write(self, data: str) -> None:
         if self._process is not None and self._process.isalive():
             self._process.write(data)

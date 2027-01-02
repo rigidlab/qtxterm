@@ -23,6 +23,11 @@ class PtySession(QObject):
         # _emit_from_reader below is only correct if it is the same flag.
         self._stop_reading = threading.Event()
 
+    @property
+    def was_killed(self) -> bool:
+        """Whether a signal ended the program, where the system can tell."""
+        return False
+
     def _await_reader(self, timeout: float = 0.5) -> None:
         """Wait briefly for the reader thread, so close() really means closed.
 

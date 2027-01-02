@@ -48,6 +48,25 @@ def stem(command: str) -> str:
     return Path(command).stem.lower()
 
 
+# The names shells go by, as stem() gives them.
+_SHELLS = (
+    _POWERSHELLS
+    | _BASHES
+    | {"ash", "cmd", "csh", "dash", "elvish", "fish", "ksh", "nu", "tcsh"}
+    | {"wsl", "xonsh", "zsh"}
+)
+
+
+def is_interactive_shell(command: list[str]) -> bool:
+    """Whether this starts a shell to type in, not one running a script."""
+    if not command or stem(command[0]) not in _SHELLS:
+        return False
+    options = command[1:]
+    if stem(command[0]) == "wsl" and options[:1] == ["-d"]:
+        options = options[2:]  # Names the distribution.
+    return all(option.startswith("-") for option in options)
+
+
 def decorate(command: list[str]) -> tuple[list[str], dict[str, str] | None]:
     """The argv and environment to launch `command` with, hooks included.
 

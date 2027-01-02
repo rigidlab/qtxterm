@@ -1353,6 +1353,37 @@ def test_a_failed_shell_keeps_its_pane_so_you_can_read_the_error(
     assert tabs.count() == 1
 
 
+@pytest.mark.parametrize(
+    ("shell", "typed", "killed", "closes"),
+    [
+        ("/bin/bash", "\x04", False, True),  # Ctrl+D after a command that failed.
+        ("/bin/bash", "", False, False),  # A mistake in a startup file, say.
+        ("/bin/bash", "\x1b[24;80R", False, False),  # Sent by the terminal itself.
+        ("/bin/bash", "\x04", True, False),
+        (["/bin/bash", "-c", "make"], "y", False, False),
+        (["ssh", "example.com"], "\x04", False, False),
+    ],
+)
+def test_a_shell_left_by_the_user_closes_whatever_its_code(
+    qtbot, monkeypatch, tmp_path: Path, shell, typed: str, killed: bool, closes: bool
+) -> None:
+    """A shell passes on the code of its last command, so leaving one after a
+    typo or a Ctrl+C is not a failure of the shell."""
+    from qtxterm.exit_prefs import CLOSE_CLEAN
+
+    monkeypatch.setattr(FakePtySession, "was_killed", killed)
+    tabs = make_tabs_with_exit(qtbot, tmp_path, CLOSE_CLEAN)
+    pty = FakePtySession()
+    pane = tabs.new_tab(shell=shell, pty_session=pty)
+    if typed:
+        pane._bridge.sendInput(typed)
+
+    pty.exited.emit(130)
+    qtbot.wait(100)
+
+    assert tabs.count() == (0 if closes else 1)
+
+
 def test_always_closes_even_a_failed_shell(qtbot, tmp_path: Path) -> None:
     from qtxterm.exit_prefs import CLOSE_ALWAYS
 

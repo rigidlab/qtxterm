@@ -1466,7 +1466,9 @@ class TerminalTabWidget(QTabWidget):
         """
         if self._exit_store is None:
             return
-        if not should_close(self._exit_store.current, exit_code):
+        if not should_close(
+            self._exit_store.current, exit_code, terminal.was_left_by_user
+        ):
             return
         QTimer.singleShot(0, lambda: self._close_exited_pane(terminal))
 

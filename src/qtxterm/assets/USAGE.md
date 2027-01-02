@@ -660,14 +660,19 @@ What happens to a pane once its shell finishes:
 
 | Setting | What it does |
 |---|---|
-| Close it, unless the shell failed | The default. A shell you exited on purpose takes its pane with it; one that died leaves the pane open |
+| Close it, unless the shell failed | The default. A shell you exited on purpose takes its pane with it; one that failed leaves the pane open |
 | Always close it | Even when the shell failed |
 | Leave it open | What qtxterm did before this setting existed |
 
 The default is the middle ground on purpose. Exiting a shell yourself means
 you are finished with that pane, so keeping it costs a second keystroke. But
-a shell that *died* has usually printed why, and closing its pane throws that
+a shell that *failed* has usually printed why, and closing its pane throws that
 away exactly when you wanted to read it.
+
+Once you have typed in a shell, leaving it with `Ctrl+D` or `exit` closes the
+pane even if your last command failed. It stays open if the shell was killed, or
+failed before you typed anything, as with a mistake in a startup file. A program
+that is not a shell, such as `ssh`, stays open whenever it ends with an error.
 
 Only the pane closes, not the tab around it - unless it was the last pane, in
 which case the tab goes too. The window still outlives its terminals either
