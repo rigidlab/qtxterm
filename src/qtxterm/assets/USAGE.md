@@ -176,6 +176,11 @@ or go to another tab with `Ctrl+Tab`. Right-click for the menus.
 If a program in the terminal needs `F11` itself, remove it from full screen in
 **File -> Keyboard Shortcuts...** and use `Alt+Shift+F`.
 
+**Known limitation:** on Linux with Wayland and an NVIDIA card, a monitor plugged
+into a different graphics card, such as the motherboard's, can leave the window
+stale and without its title bar buttons after full screen. Plug that monitor into
+the NVIDIA card, or use full screen on a monitor that already is.
+
 ### Layouts
 
 A tab starts with **No Layout**: you divide it up yourself. The button beside

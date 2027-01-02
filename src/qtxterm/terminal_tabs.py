@@ -224,8 +224,11 @@ class TerminalTabWidget(QTabWidget):
                 bound.append(shortcut)
             return bound
 
-        def register(action: str, slot) -> None:
-            self._shortcuts.extend(bind(self._sequences_for(action), slot))
+        def register(action: str, slot, repeats: bool = True) -> None:
+            bound = bind(self._sequences_for(action), slot)
+            for shortcut in bound:
+                shortcut.setAutoRepeat(repeats)
+            self._shortcuts.extend(bound)
 
         register(shortcuts.NEW_TAB, lambda: self.new_tab())
         register(shortcuts.NEW_BROWSER_TAB, lambda: self.new_browser_tab())
@@ -255,7 +258,8 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.MOVE_PANE_RIGHT, lambda: self.move_active_pane(1, 0))
         register(shortcuts.MOVE_PANE_UP, lambda: self.move_active_pane(0, -1))
         register(shortcuts.MOVE_PANE_DOWN, lambda: self.move_active_pane(0, 1))
-        register(shortcuts.FULL_SCREEN, self.full_screen_toggled.emit)
+        # Held down, it would flip the window back and forth many times a second.
+        register(shortcuts.FULL_SCREEN, self.full_screen_toggled.emit, repeats=False)
         register(shortcuts.MAXIMIZE_PANE, lambda: self.toggle_maximized())
         register(shortcuts.MINIMIZE_PANE, lambda: self.minimize_pane())
         register(shortcuts.RESTORE_PANE, lambda: self.restore_pane())

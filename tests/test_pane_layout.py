@@ -1145,3 +1145,26 @@ def test_closing_in_full_screen_is_not_remembered(qtbot, tmp_path) -> None:
     second = make()
     assert not second.isFullScreen()
     assert second._sidebar_dock.isVisible() and second.menuBar().isVisible()
+
+
+def test_the_desktop_can_put_the_window_in_full_screen(window, qtbot) -> None:
+    window.showFullScreen()
+    assert window.menuBar().isVisible()  # There is no pane to show instead.
+    window.showNormal()
+
+    tab(window._tabs, "a")
+    window.showFullScreen()
+    qtbot.wait(20)
+    assert not any(chrome(window))
+    window.showNormal()
+    qtbot.wait(20)
+    assert all(chrome(window))
+
+
+def test_holding_the_key_does_not_keep_toggling(window) -> None:
+    keys = shortcuts.sequences_for(shortcuts.FULL_SCREEN)
+    held = {
+        shortcut.key().toString(): shortcut.autoRepeat()
+        for shortcut in window._tabs._shortcuts
+    }
+    assert [held[key] for key in keys] == [False] * len(keys)

@@ -261,9 +261,34 @@ class MainWindow(QMainWindow):
 
     def toggle_full_screen(self) -> None:
         """Give the active pane the whole screen, or put everything back."""
-        if self._tabs.is_full_screen:
+        if self.isFullScreen():
             self.leave_full_screen()
+        elif self._tabs.active_pane() is not None:
+            self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
+
+    def leave_full_screen(self) -> None:
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowFullScreen)
+        self._follow_full_screen()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange:
+            self._follow_full_screen()
+
+    def _follow_full_screen(self) -> None:
+        """Show what suits the state the window is in.
+
+        The desktop can change that state itself, and answers a request late,
+        so this goes by the state and never by what was last asked for.
+        """
+        if self.isFullScreen() == self._tabs.is_full_screen:
             return
+        if self.isFullScreen():
+            self._show_only_the_pane()
+        else:
+            self._show_everything()
+
+    def _show_only_the_pane(self) -> None:
         pane = self._tabs.active_pane()
         if pane is None:
             return
@@ -277,12 +302,9 @@ class MainWindow(QMainWindow):
         for widget in self._hidden_for_full_screen:
             widget.hide()
         self._tabs.set_full_screen(True)
-        self.setWindowState(self.windowState() | Qt.WindowState.WindowFullScreen)
         pane.focus_pane()
 
-    def leave_full_screen(self) -> None:
-        if not self._tabs.is_full_screen:
-            return
+    def _show_everything(self) -> None:
         pane, self._full_screen_pane = self._full_screen_pane, None
         # Its tab may have been split or rearranged since, or it may be gone.
         if (
@@ -295,13 +317,6 @@ class MainWindow(QMainWindow):
         for widget in self._hidden_for_full_screen:
             widget.show()
         self._hidden_for_full_screen = []
-        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowFullScreen)
-
-    def changeEvent(self, event: QEvent) -> None:
-        super().changeEvent(event)
-        # The desktop has its own ways out of full screen.
-        if event.type() == QEvent.Type.WindowStateChange and not self.isFullScreen():
-            self.leave_full_screen()
 
     def _apply_qt_theme(self) -> None:
         app = QApplication.instance()
