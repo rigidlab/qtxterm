@@ -250,6 +250,29 @@ def test_size_pushed_to_the_page_is_the_views_own_size(qtbot) -> None:
     )
 
 
+def test_only_the_last_of_several_quick_sizes_reaches_the_page(qtbot) -> None:
+    """Each one re-wraps the whole scrollback, and full screen alone goes
+    through more than a dozen."""
+    widget = TerminalWidget(pty_session=FakePtySession())
+    qtbot.addWidget(widget)
+    widget.resize(600, 400)
+    widget.show()
+    widget._script_loaded = True
+    qtbot.wait(150)
+    pushed: list[str] = []
+    widget._view.page().runJavaScript = lambda script, *_: pushed.append(script)
+
+    for width in (700, 800, 900):
+        widget.resize(width, 400)
+        qtbot.wait(5)
+    assert pushed == []
+    qtbot.waitUntil(lambda: bool(pushed))
+    qtbot.wait(150)
+
+    size = f"{widget._view.width()}, {widget._view.height()}"
+    assert pushed == [f"window.applySize && window.applySize({size});"]
+
+
 def test_scrollback_is_in_the_initial_page_url(qtbot) -> None:
     """Passed as a query param, not pushed after load: xterm.js allocates its
     buffer when the terminal is constructed."""

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QUrl, QUrlQuery, Signal
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt, QTimer, QUrl, QUrlQuery, Signal
 from PySide6.QtGui import QColor, QDesktopServices, QGuiApplication
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
@@ -24,6 +24,9 @@ ASSETS_DIR = Path(__file__).parent / "assets"
 # openUrl will happily launch a registered handler for any scheme, so the
 # check is repeated here, where it decides whether anything is launched.
 OPENABLE_URL_SCHEMES = frozenset({"http", "https"})
+
+# How long a size has to hold before the terminal is told about it.
+_RESIZE_SETTLE_MS = 60
 
 
 class _TerminalView(QWebEngineView):
@@ -138,6 +141,10 @@ class TerminalWidget(PaneWidget):
         self._bridge.terminal_ready.connect(self._on_terminal_ready)
         self._bridge.input_received.connect(self._pty.write)
         self._bridge.resize_requested.connect(self._pty.resize)
+        self._resize_timer = QTimer(self)
+        self._resize_timer.setSingleShot(True)
+        self._resize_timer.setInterval(_RESIZE_SETTLE_MS)
+        self._resize_timer.timeout.connect(self._apply_size)
         self._bridge.title_changed.connect(self.title_changed.emit)
         self._bridge.selection_changed.connect(self._on_selection_changed)
         self._bridge.link_activated.connect(self.open_link)
@@ -237,7 +244,9 @@ class TerminalWidget(PaneWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self._apply_size()
+        # Re-wrapping a long scrollback takes a while, and a window changing
+        # state passes through many sizes, so only the one it stops at counts.
+        self._resize_timer.start()
 
     def _apply_size(self) -> None:
         """Tell the page its pixel size, which starts or re-fits the terminal.
