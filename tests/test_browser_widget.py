@@ -127,7 +127,8 @@ def test_waiting_for_a_server_shows_it_once_it_starts(qtbot, monkeypatch) -> Non
     qtbot.addWidget(widget)
     widget.wait_for_server()
     failed = _failed_loads(widget)
-    qtbot.waitUntil(lambda: len(failed) >= 2, timeout=10000)
+    # Long, as this can be the first page of the run: the browser has to start.
+    qtbot.waitUntil(lambda: len(failed) >= 2, timeout=30000)
 
     server = HTTPServer(("127.0.0.1", port), _Page)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
