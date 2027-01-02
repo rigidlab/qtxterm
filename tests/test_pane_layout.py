@@ -12,7 +12,8 @@ from qtxterm import shortcuts, terminal_widget, tiling
 from qtxterm.main_window import MainWindow
 from qtxterm.minimized_bar import MinimizedBar
 from qtxterm.pane_menu import PaneMenu
-from qtxterm.terminal_tabs import PANE_BROWSER, TerminalTabWidget
+from qtxterm.pane_splitter import SMALLEST_BY_KEYBOARD
+from qtxterm.terminal_tabs import _RESIZE_STEP, PANE_BROWSER, TerminalTabWidget
 
 SIDE_BY_SIDE = Qt.Orientation.Horizontal
 STACKED = Qt.Orientation.Vertical
@@ -991,6 +992,79 @@ def test_both_enter_keys_add_a_pane(tabs, qtbot, key) -> None:
     held = Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier
     qtbot.keyClick(tabs.window().windowHandle(), key, held)
     assert len(tabs.panes_in_current_tab()) == 2
+
+
+# -- resize ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("name", "action", "grows", "shrinks"),
+    [
+        ("a", shortcuts.RESIZE_PANE_RIGHT, "a", "b"),
+        ("a", shortcuts.RESIZE_PANE_LEFT, "b", "a"),
+        ("d", shortcuts.RESIZE_PANE_RIGHT, "b", "d"),  # The last in the row.
+        ("d", shortcuts.RESIZE_PANE_LEFT, "d", "b"),
+        ("c", shortcuts.RESIZE_PANE_RIGHT, "c", "d"),  # By the split around it.
+        ("b", shortcuts.RESIZE_PANE_DOWN, "b", "c"),
+        ("b", shortcuts.RESIZE_PANE_UP, "c", "b"),
+        ("c", shortcuts.RESIZE_PANE_UP, "c", "b"),  # The last in the column.
+    ],
+)
+def test_an_arrow_moves_the_divider(
+    tabs, qtbot, nested, name, action, grows, shrinks
+) -> None:
+    tabs.activate_pane(next(p for p in nested if p.custom_name == name))
+    side = (
+        2 if action in (shortcuts.RESIZE_PANE_LEFT, shortcuts.RESIZE_PANE_RIGHT) else 3
+    )
+    # Once the page has the keyboard, as it claims some keys for itself.
+    qtbot.waitUntil(lambda: all(pane.is_pty_started for pane in nested))
+    qtbot.wait(50)
+    before = rects(tabs)
+    press(tabs, qtbot, action)
+    press(tabs, qtbot, action)
+    after = rects(tabs)
+
+    change = {n: after[n][side] - before[n][side] for n in before}
+    assert change[grows] == -change[shrinks] == 2 * _RESIZE_STEP
+    assert_fills_the_tab(tabs)
+    assert tabs.active_pane().custom_name == name
+
+
+def test_holding_a_resize_key_leaves_the_neighbour_in_sight(
+    tabs, qtbot, nested
+) -> None:
+    tabs.activate_pane(nested[0])
+    before = rects(tabs)
+    for dx, squeezed in ((1, "b"), (-1, "a")):
+        for _ in range(60):
+            tabs.resize_active_pane(dx, 0)
+        assert rects(tabs)[squeezed][2] == SMALLEST_BY_KEYBOARD
+        assert rects(tabs)["d"] == before["d"]
+
+
+def test_resizing_past_a_minimized_pane(tabs, qtbot, nested) -> None:
+    a, b, c, _d = nested
+    for pane in (b, c):
+        tabs.minimize_pane(pane)
+    qtbot.wait(20)
+    tabs.activate_pane(a)
+    before = rects(tabs)
+    tabs.resize_active_pane(1, 0)
+
+    after = rects(tabs)
+    assert after["a"][2] - before["a"][2] == _RESIZE_STEP
+    assert before["d"][2] - after["d"][2] == _RESIZE_STEP
+
+
+def test_nothing_to_resize(tabs, qtbot) -> None:
+    assert not tabs.resize_active_pane(1, 0)
+    a = tab(tabs, "a")
+    assert not tabs.resize_active_pane(1, 0)
+    split(tabs, qtbot, "b")
+    assert not tabs.resize_active_pane(0, 1)  # Side by side, nothing below.
+    tabs.toggle_maximized(a)
+    assert not tabs.resize_active_pane(1, 0)
 
 
 # -- keys and menu ----------------------------------------------------------

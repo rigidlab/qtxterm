@@ -8,6 +8,10 @@ from PySide6.QtWidgets import QSplitter, QWidget
 
 from qtxterm.pane import PaneWidget
 
+# How small the keyboard can make a pane, in pixels. Holding a key would
+# otherwise squeeze the one beside it out of sight. Its buttons still fit.
+SMALLEST_BY_KEYBOARD = 80
+
 
 class PaneSplitter(QSplitter):
     """Remembers how its space was shared, for when a hidden part comes back.
@@ -82,6 +86,25 @@ class PaneSplitter(QSplitter):
         """For a part taking over the place, and so the size, of another."""
         if share is not None:
             self._shares[part] = share
+
+    def move_divider_of(self, part: QWidget, distance: int) -> bool:
+        """Move the divider after `part`, or before it if it is the last in view.
+
+        In pixels, rightwards or down. False if it has no divider here.
+        """
+        shown = [other for other in self._parts() if not other.isHidden()]
+        if part not in shown or len(shown) < 2:
+            return False
+        after = min(shown.index(part) + 1, len(shown) - 1)
+        # A divider belongs to the part that follows it.
+        index = self.indexOf(shown[after])
+        shrinks = shown[after if distance > 0 else after - 1]
+        room = max(0, self.sizes()[self.indexOf(shrinks)] - SMALLEST_BY_KEYBOARD)
+        distance = max(-room, min(distance, room))
+        handle = self.handle(index)
+        at = handle.x() if self.is_side_by_side else handle.y()
+        self.moveSplitter(at + distance, index)
+        return True
 
     def keep_sizes(self, sizes: list[int]) -> None:
         """setSizes() with what sizes() said before a part was replaced."""

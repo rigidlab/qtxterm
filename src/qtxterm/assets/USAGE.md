@@ -71,7 +71,8 @@ divider you get (on macOS, `Cmd+D` and `Cmd+Shift+D`):
 - `Alt+Shift+-` splits **down** - a dash for a horizontal one
 
 Everything that rearranges panes lives in that one menu.
-Splits nest, so you can build columns of rows. Drag the divider to resize.
+Splits nest, so you can build columns of rows. Drag the divider to resize, or use
+the keyboard as described in [Resizing panes](#resizing-panes).
 
 A split pane starts **in the directory the pane it came from is in**, so
 splitting to run something beside your build lands you where you already
@@ -148,6 +149,16 @@ or to the last one with 9, just as `Ctrl+Shift` and the number goes there.
 
 However you move it, a pane keeps its shell, scrollback, page and running
 processes; only where it sits changes.
+
+### Resizing panes
+
+`Ctrl+Shift+←` `→` `↑` `↓` move the divider beside the active pane the way the
+arrow points. Hold the keys to keep going. It is the divider to the right of the
+pane or below it, so `→` and `↓` make the pane bigger. The last pane in a row or
+column has only the one before it, so there `←` and `↑` make it bigger.
+
+While you type in a text field on a web page, `Ctrl+Shift+←` and `→` select
+words as usual.
 
 ### Maximizing and minimizing
 
@@ -247,6 +258,7 @@ find-and-replace would suggest, and the reason is worth a sentence:
 | Close pane | `Alt+Shift+W` | `Cmd+Shift+W` |
 | Move between panes | `Alt+←` `Alt+→` `Alt+↑` `Alt+↓` | `Cmd+Opt+←` and friends |
 | Move the pane itself | `Alt+Shift+←` `→` `↑` `↓` | `Cmd+Opt+Shift+←` and friends |
+| Resize the pane | `Ctrl+Shift+←` `→` `↑` `↓` | `Ctrl+Cmd+←` and friends |
 | Move the pane to the next / previous tab | `Alt+Shift+PgDown` / `Alt+Shift+PgUp` | `Cmd+Opt+Shift+PgDown` / `Cmd+Opt+Shift+PgUp` |
 | Move the pane to tab 0-8, or the last with 9 | `Alt+Shift+0`..`Alt+Shift+9` | `Cmd+Opt+Shift+0`..`9` |
 | Move the pane to a new tab | `Alt+Shift+T` | `Cmd+Opt+Shift+T` |
@@ -267,6 +279,8 @@ On Windows and Linux, **`Ctrl` is for tabs and `Alt` is for panes**:
 - Swap `Ctrl+Shift` for `Alt+Shift` and the same key acts on the pane. `W`
   closes the tab or the pane, `T` opens a new tab or moves the pane to one,
   and `2` goes to tab 2 or moves the pane there.
+- The one exception is `Ctrl+Shift` and an arrow, which resizes a pane. GNOME
+  uses `Ctrl+Alt` and an arrow to switch workspaces.
 
 The **Pane** menu shows the keys beside each entry.
 

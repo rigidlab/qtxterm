@@ -28,6 +28,8 @@ OPENABLE_URL_SCHEMES = frozenset({"http", "https"})
 # How long a size has to hold before the terminal is told about it.
 _RESIZE_SETTLE_MS = 60
 
+_CTRL_SHIFT = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+
 
 class _TerminalView(QWebEngineView):
     """A web view with Chromium's own zoom gestures taken out.
@@ -61,6 +63,14 @@ class _TerminalView(QWebEngineView):
             event.type() == QEvent.Type.NativeGesture
             and event.gestureType() == Qt.NativeGestureType.ZoomNativeGesture
         ):
+            return True
+        if event.type() == QEvent.Type.ShortcutOverride and (
+            event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right)
+            and event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier == _CTRL_SHIFT
+        ):
+            # Chromium would claim it to select a word, which means nothing in
+            # a terminal, and the shortcut bound to it would never fire.
+            event.ignore()
             return True
         return super().eventFilter(watched, event)
 

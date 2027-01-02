@@ -9,6 +9,7 @@ spells out both sides rather than leaning on it.
 On Windows and Linux, Ctrl is for tabs and the app, and Alt is for panes.
 Where a key makes sense for both, it is the same one: Ctrl+Shift+T, W or 2
 opens, closes or goes to a tab, and Alt+Shift with it does that to a pane.
+Resizing a pane is the exception, see RESIZE_PANE_LEFT.
 
 Two facts drive every choice here:
 
@@ -80,6 +81,10 @@ MOVE_PANE_LEFT = "move_pane_left"
 MOVE_PANE_RIGHT = "move_pane_right"
 MOVE_PANE_UP = "move_pane_up"
 MOVE_PANE_DOWN = "move_pane_down"
+RESIZE_PANE_LEFT = "resize_pane_left"
+RESIZE_PANE_RIGHT = "resize_pane_right"
+RESIZE_PANE_UP = "resize_pane_up"
+RESIZE_PANE_DOWN = "resize_pane_down"
 MOVE_PANE_NEXT_TAB = "move_pane_next_tab"
 MOVE_PANE_PREV_TAB = "move_pane_prev_tab"
 MOVE_PANE_NEW_TAB = "move_pane_new_tab"
@@ -131,6 +136,13 @@ _TABLE: dict[str, tuple[list[str], list[str]]] = {
     MOVE_PANE_RIGHT: (["Alt+Shift+Right"], ["Ctrl+Alt+Shift+Right"]),
     MOVE_PANE_UP: (["Alt+Shift+Up"], ["Ctrl+Alt+Shift+Up"]),
     MOVE_PANE_DOWN: (["Alt+Shift+Down"], ["Ctrl+Alt+Shift+Down"]),
+    # Ctrl although it is about panes: Alt and Alt+Shift are taken above, and
+    # GNOME keeps Ctrl+Alt+Arrow, with or without Shift, for workspaces. macOS
+    # gets iTerm2's Ctrl+Cmd+Arrow.
+    RESIZE_PANE_LEFT: (["Ctrl+Shift+Left"], ["Meta+Ctrl+Left"]),
+    RESIZE_PANE_RIGHT: (["Ctrl+Shift+Right"], ["Meta+Ctrl+Right"]),
+    RESIZE_PANE_UP: (["Ctrl+Shift+Up"], ["Meta+Ctrl+Up"]),
+    RESIZE_PANE_DOWN: (["Ctrl+Shift+Down"], ["Meta+Ctrl+Down"]),
     MOVE_PANE_NEXT_TAB: (["Alt+Shift+PgDown"], ["Ctrl+Alt+Shift+PgDown"]),
     MOVE_PANE_PREV_TAB: (["Alt+Shift+PgUp"], ["Ctrl+Alt+Shift+PgUp"]),
     MOVE_PANE_NEW_TAB: (["Alt+Shift+T"], ["Ctrl+Alt+Shift+T"]),
@@ -244,6 +256,10 @@ ACTION_LABELS = {
     MOVE_PANE_RIGHT: "Move pane right",
     MOVE_PANE_UP: "Move pane up",
     MOVE_PANE_DOWN: "Move pane down",
+    RESIZE_PANE_LEFT: "Resize pane left",
+    RESIZE_PANE_RIGHT: "Resize pane right",
+    RESIZE_PANE_UP: "Resize pane up",
+    RESIZE_PANE_DOWN: "Resize pane down",
     MOVE_PANE_NEXT_TAB: "Move pane to the next tab",
     MOVE_PANE_PREV_TAB: "Move pane to the previous tab",
     MOVE_PANE_NEW_TAB: "Move pane to a new tab",

@@ -42,6 +42,9 @@ from qtxterm.terminal_widget import TerminalWidget, shell_short_name
 PANE_TERMINAL = "terminal"
 PANE_BROWSER = "browser"
 
+# How far one press of a resize key moves a divider, in pixels.
+_RESIZE_STEP = 30
+
 
 class TerminalTabWidget(QTabWidget):
     """Tab container for TerminalWidgets, labelled tmux-style "{index}:{shell}".
@@ -258,6 +261,10 @@ class TerminalTabWidget(QTabWidget):
         register(shortcuts.MOVE_PANE_RIGHT, lambda: self.move_active_pane(1, 0))
         register(shortcuts.MOVE_PANE_UP, lambda: self.move_active_pane(0, -1))
         register(shortcuts.MOVE_PANE_DOWN, lambda: self.move_active_pane(0, 1))
+        register(shortcuts.RESIZE_PANE_LEFT, lambda: self.resize_active_pane(-1, 0))
+        register(shortcuts.RESIZE_PANE_RIGHT, lambda: self.resize_active_pane(1, 0))
+        register(shortcuts.RESIZE_PANE_UP, lambda: self.resize_active_pane(0, -1))
+        register(shortcuts.RESIZE_PANE_DOWN, lambda: self.resize_active_pane(0, 1))
         # Held down, it would flip the window back and forth many times a second.
         register(shortcuts.FULL_SCREEN, self.full_screen_toggled.emit, repeats=False)
         register(shortcuts.MAXIMIZE_PANE, lambda: self.toggle_maximized())
@@ -698,6 +705,22 @@ class TerminalTabWidget(QTabWidget):
         if neighbour is None:
             return False
         return self.swap_panes(self.active_pane(), neighbour)
+
+    def resize_active_pane(self, dx: int, dy: int) -> bool:
+        """Move the active pane's nearest divider one step in a direction.
+
+        The one to its right or below, or the one before it when it is the
+        last, so an arrow always moves the divider the way it points.
+        """
+        part: QWidget | None = self.active_pane()
+        while part is not None and isinstance(part.parentWidget(), PaneSplitter):
+            splitter = part.parentWidget()
+            if splitter.is_side_by_side is bool(dx) and splitter.move_divider_of(
+                part, (dx or dy) * _RESIZE_STEP
+            ):
+                return True
+            part = splitter
+        return False
 
     def swap_panes(self, pane: PaneWidget, other: PaneWidget) -> bool:
         """Exchange two panes of one tab, and focus the first.
