@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from PySide6.QtCore import QUrl
 
+from conftest import refusing_port
 from qtxterm import browser_widget
 from qtxterm.browser_widget import SEARCH_URL, BrowserWidget, normalize_url
 
@@ -121,16 +122,15 @@ def _failed_loads(widget) -> list[bool]:
 
 def test_waiting_for_a_server_shows_it_once_it_starts(qtbot, monkeypatch) -> None:
     monkeypatch.setattr(browser_widget, "RETRY_INTERVAL_MS", 100)
-    # Bound but not listening: the port is ours, and connecting is refused.
-    server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
-    server.server_bind()
-    widget = BrowserWidget(url=f"127.0.0.1:{server.server_port}")
+    port = refusing_port()
+    widget = BrowserWidget(url=f"127.0.0.1:{port}")
     qtbot.addWidget(widget)
     widget.wait_for_server()
     failed = _failed_loads(widget)
-    qtbot.waitUntil(lambda: len(failed) >= 2, timeout=10000)
+    # Long, as this can be the first page of the run: the browser has to start.
+    qtbot.waitUntil(lambda: len(failed) >= 2, timeout=30000)
 
-    server.server_activate()
+    server = HTTPServer(("127.0.0.1", port), _Page)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
@@ -145,17 +145,12 @@ def test_waiting_for_a_server_shows_it_once_it_starts(qtbot, monkeypatch) -> Non
 
 def test_an_ordinary_page_is_not_retried(qtbot, monkeypatch) -> None:
     monkeypatch.setattr(browser_widget, "RETRY_INTERVAL_MS", 50)
-    server = HTTPServer(("127.0.0.1", 0), _Page, bind_and_activate=False)
-    server.server_bind()
-    try:
-        widget = BrowserWidget(url=f"127.0.0.1:{server.server_port}")
-        qtbot.addWidget(widget)
-        failed = _failed_loads(widget)
-        qtbot.waitUntil(lambda: bool(failed), timeout=10000)
-        qtbot.wait(500)
-        assert len(failed) == 1
-    finally:
-        server.server_close()
+    widget = BrowserWidget(url=f"127.0.0.1:{refusing_port()}")
+    qtbot.addWidget(widget)
+    failed = _failed_loads(widget)
+    qtbot.waitUntil(lambda: bool(failed), timeout=10000)
+    qtbot.wait(500)
+    assert len(failed) == 1
 
 
 def test_going_somewhere_else_stops_the_waiting(qtbot) -> None:

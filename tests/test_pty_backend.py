@@ -189,6 +189,14 @@ def test_killed_is_told_from_an_exit_code_that_says_so(
     session.close()
 
 
+def _wait_for_closed_terminal(qtbot, session) -> None:
+    if sys.platform == "darwin":
+        # Reading only ends there once the program does.
+        qtbot.wait(300)
+    else:
+        qtbot.waitUntil(lambda: session._process.flag_eof, timeout=5000)
+
+
 @posix_only
 def test_a_program_that_closes_its_terminal_has_not_exited(qtbot) -> None:
     """Reading ends long before the program does, and nothing may wait for it."""
@@ -197,7 +205,7 @@ def test_a_program_that_closes_its_terminal_has_not_exited(qtbot) -> None:
     session.exited.connect(codes.append)
     script = "exec <&- >&- 2>&-; sleep 1; exit 4"
     session.start(["/bin/sh", "-c", script], cols=80, rows=24)
-    qtbot.waitUntil(lambda: session._process.flag_eof, timeout=5000)
+    _wait_for_closed_terminal(qtbot, session)
 
     before = time.monotonic()
     assert session.is_alive
@@ -216,7 +224,7 @@ def test_closing_a_program_that_closed_its_terminal(qtbot) -> None:
     session.exited.connect(codes.append)
     script = "exec <&- >&- 2>&-; exec sleep 5"
     session.start(["/bin/sh", "-c", script], cols=80, rows=24)
-    qtbot.waitUntil(lambda: session._process.flag_eof, timeout=5000)
+    _wait_for_closed_terminal(qtbot, session)
 
     before = time.monotonic()
     session.close()

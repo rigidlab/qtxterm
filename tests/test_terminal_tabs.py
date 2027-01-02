@@ -1517,11 +1517,11 @@ def make_keybinding_store(tmp_path: Path):
 
 def test_a_custom_binding_is_used_instead_of_the_default(qtbot, tmp_path: Path) -> None:
     store = make_keybinding_store(tmp_path)
-    store.set_sequences(shortcuts.NEW_TAB, ["Ctrl+Alt+Shift+N"])
+    store.set_sequences(shortcuts.NEW_TAB, ["Ctrl+Alt+Shift+J"])
     tabs = TerminalTabWidget(keybinding_store=store)
     qtbot.addWidget(tabs)
 
-    assert _shortcut_for(tabs, "Ctrl+Alt+Shift+N") is not None
+    assert _shortcut_for(tabs, "Ctrl+Alt+Shift+J") is not None
     default = shortcuts.sequences_for(shortcuts.NEW_TAB)[0]
     assert _shortcut_for(tabs, default) is None
 
@@ -1573,12 +1573,12 @@ def test_a_rebound_shortcut_still_does_its_job(qtbot, tmp_path: Path) -> None:
     """The binding is only half of it - the new chord has to reach the same
     slot the default did."""
     store = make_keybinding_store(tmp_path)
-    store.set_sequences(shortcuts.SPLIT_RIGHT, ["Ctrl+Alt+Shift+R"])
+    store.set_sequences(shortcuts.SPLIT_RIGHT, ["Ctrl+Alt+Shift+J"])
     tabs = TerminalTabWidget(keybinding_store=store)
     qtbot.addWidget(tabs)
     tabs.new_tab(shell="/bin/bash", pty_session=FakePtySession())
 
-    _shortcut_for(tabs, "Ctrl+Alt+Shift+R").activated.emit()
+    _shortcut_for(tabs, "Ctrl+Alt+Shift+J").activated.emit()
 
     assert len(tabs._panes_in(tabs.currentWidget())) == 2
 
